@@ -335,7 +335,7 @@
   },
   {
    "id": "Macro1Name",
-   "text": "Thaw"
+   "text": "Brightness"
   },
   {
    "id": "Macro2Name",
@@ -343,11 +343,11 @@
   },
   {
    "id": "Macro3Name",
-   "text": "Sway"
+   "text": "Motion"
   },
   {
    "id": "Macro4Name",
-   "text": "Depth"
+   "text": "Body"
   }
  ],
  "tags": [

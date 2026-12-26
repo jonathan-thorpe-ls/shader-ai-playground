@@ -46,6 +46,21 @@ namespace Sonosthesia.Sound.UI
             set { if (_model.SetPosition(value)) MarkDirtyRepaint(); }
         }
 
+        /// <summary>Where what moves it takes the position now, and how far it can, 0 to 1; NaN when nothing moves it.</summary>
+        public float movedTo { get; private set; } = float.NaN;
+        public float reachLow { get; private set; } = float.NaN;
+        public float reachHigh { get; private set; } = float.NaN;
+
+        /// <summary>Shows what moves the position besides a drag, as <see cref="Knob.SetReach"/>.</summary>
+        public void SetReach(float now, float low, float high)
+        {
+            if (now.Equals(movedTo) && low.Equals(reachLow) && high.Equals(reachHigh)) return;
+            movedTo = now;
+            reachLow = low;
+            reachHigh = high;
+            MarkDirtyRepaint();
+        }
+
         public WavetableView()
         {
             AddToClassList(UssClassName);
@@ -129,6 +144,14 @@ namespace Sonosthesia.Sound.UI
             p.MoveTo(railStart);
             p.LineTo(railStart + m.Diagonal);
             p.Stroke();
+            if (!float.IsNaN(movedTo))
+            {
+                p.strokeColor = new Color(_active.r, _active.g, _active.b, _active.a * 0.5f);
+                p.BeginPath();
+                p.MoveTo(m.MarkerAt(reachLow));
+                p.LineTo(m.MarkerAt(reachHigh));
+                p.Stroke();
+            }
             if (m.IsEmpty) return;
 
             // The frames, back to front, faded by depth.
@@ -165,6 +188,13 @@ namespace Sonosthesia.Sound.UI
             p.fillColor = m.IsDragging ? _active : _line;
             p.BeginPath();
             p.Arc(m.Marker, 5f, Angle.Degrees(0f), Angle.Degrees(360f));
+            p.Fill();
+
+            // Where the macros and the wheel take it.
+            if (float.IsNaN(movedTo) || Mathf.Abs(movedTo - m.Position) < 1e-3f) return;
+            p.fillColor = _active;
+            p.BeginPath();
+            p.Arc(m.MarkerAt(movedTo), 4f, Angle.Degrees(0f), Angle.Degrees(360f));
             p.Fill();
         }
     }

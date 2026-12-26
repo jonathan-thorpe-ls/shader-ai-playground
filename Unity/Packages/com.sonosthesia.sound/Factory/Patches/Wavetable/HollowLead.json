@@ -120,7 +120,31 @@
         },
         {
             "id": "Route6Amount",
-            "value": -0.35
+            "value": 0.35
+        },
+        {
+            "id": "Route7Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route7Destination",
+            "value": 16.0
+        },
+        {
+            "id": "Route7Amount",
+            "value": 0.15
+        },
+        {
+            "id": "Route8Source",
+            "value": 20.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 59.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.45
         },
         {
             "id": "ChorusOn",
@@ -167,7 +191,15 @@
         },
         {
             "id": "Macro4Name",
-            "text": "Space"
+            "text": "Brightness"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Air"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Ring"
         }
     ],
     "tags": [

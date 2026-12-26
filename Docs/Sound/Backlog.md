@@ -60,8 +60,15 @@ latency to the ear, and the pressure of a pen or a screen.
 
 ## 3. P1: next
 
-No phase is in progress, and the next is not decided. It depends on whether new
-instruments are drawn as graphs ([§2](#2-decisions-to-take)).
+[Virtual Instrument Phase 4](../VirtualInstrument/Done/Phase4-SoundAsChannels.md),
+finished on 2026-12-26, changed this section's hosts, macros and factory patches
+(its stages B and C, [Design §2.22](Design.md#222-rest-contributions-and-words-virtual-instrument-phase-4)):
+a rest value under every shared parameter, signed macros, macros per voice, and seven
+common words, which the owner passed at its Checkpoint 4a. What it found
+missing here is in [§7](#7-small-fixes).
+
+No phase of Sound itself is in progress, and the next is not decided. It depends on
+whether new instruments are drawn as graphs ([§2](#2-decisions-to-take)).
 
 What waits for the owner is in [§1](#1-checks-only-the-owner-can-make) and
 [§2](#2-decisions-to-take).
@@ -142,6 +149,11 @@ values and streams, and every envelope can be shaped per note.
   Instrument's `GestureResponse` name `WavetableDestination`. To play C1, C2,
   C4 or C5 from a contact, that section must let a response name the
   semi-modular instrument's destinations. It is a small change, and theirs.
+- *The synth control rules hold for each of them*
+  ([Unity/AGENTS.md](../../Unity/AGENTS.md#synth-control-rules), [Design §13.13](Design.md#1313-taken-by-the-owner-on-2026-12-25-for-every-synth-control-by-channels)):
+  a voice channel and a shared one, signed macros named with the seven common words wherever one
+  fits, rest values that are the patch's. A candidate that adds an instrument or patches is
+  not finished until they are met. C3's morph moves the rest values, and contributions ride on them.
 - *Patches are ours.* They aim at a family of sounds, made by ear and checked
   by descriptors as the factory sets are ([Design §10.23](Design.md#1023-the-factory-sets-phase-5-m14)).
   No preset, table or sample is copied, and no product is named in code,
@@ -377,6 +389,26 @@ and was built there on 2026-12-18; its three criteria are that plan's
 machine, a cost per voice (its budgets corrected in phase 7) and 32 patches
 over eight categories.
 
+### The depth of a moving source on a knob
+
+From the owner's request at Checkpoint 4a of Virtual Instrument phase 4,
+2026-12-26: a knob shows where the macros take it
+([Design §2.22](Design.md#222-rest-contributions-and-words-virtual-instrument-phase-4)),
+except in 56 of the 480 macro routes of the factory patches, where the macro is
+the *scale* of an envelope, an LFO or a source of the note (most of the `motion`
+ones). Such a macro has no place to point at: it widens a movement.
+
+- **To show**: a band around the knob's value, as wide as the movement is now
+  (amount × the scale's value), in another colour than the ring. An LFO goes
+  both ways, an envelope one way.
+- **Better, and more work**: a dot that moves with the newest note. A voice
+  reports the levels of its first four envelopes and its steps (`VoiceState`),
+  not its LFOs or its sums: the engine would have to report those.
+- **Not drawn either**: pitch and stage times, which have no knob, and points of
+  an envelope that follow a macro (the editor could draw the moved shape faintly).
+- **The subtractive panel** has none of this: its patches name no macro, its
+  four knobs say *Macro 1* to *Macro 4*, and none is dimmed.
+
 ### C7 to C10: later candidates
 
 From the same survey as [§4](#candidates-from-native-instruments-synthesizers),
@@ -575,6 +607,26 @@ the sound waits for it.
   Signals or Link. A loop of one sample stays inside a module, as in
   [C5](#c5-a-voice-with-a-loop-in-it).
 
+### Graph instruments on the control channels
+
+The owner left them out of [Virtual Instrument Phase 4](../VirtualInstrument/Done/Phase4-SoundAsChannels.md)
+on 2026-12-26: a graph is a completely custom instrument, so no common table can
+say what it offers. To be worked out before anything is built:
+
+- **How a graph declares the fields of its channels.** A *Parameter* node has a name, a
+  range and a *Per Note* switch already. Whether that is enough, or a field is
+  declared apart from a knob; and whether a parameter named with a common word takes
+  part by its name, as a macro does.
+- **How the fields of one voice are told from those all voices share.** What stands
+  before *Voice Mix* exists for each note and what stands after it does not, so the
+  graph's shape could say it, or its author.
+- **What rest and range mean there** (rules 5 to 8 of *Synth control rules* in
+  [Unity/AGENTS.md](../../Unity/AGENTS.md#synth-control-rules)): a graph's knob is not
+  signed around the patch.
+
+The bridge asks a host what each field moves (`ISoundTarget`), so on its side it is one
+more answer.
+
 ### Control beyond phase 4
 
 What phase 4's summary asks a later phase to reconsider (source: P4,
@@ -669,6 +721,19 @@ is left out.
   the first port of GPL code is wanted.
 
 ## 7. Small fixes
+
+Found by Virtual Instrument's Phase 4 and its
+[tutorial](../VirtualInstrument/Tutorials/PlayASynthFromAChannel.md) (2026-12-26):
+
+- **A factory patch cannot be loaded in the Inspector** of a synthesizer, and a macro
+  cannot be named there. A synth set up by hand stays on *Init*, whose macros have no
+  name, so the seven common words move nothing on it. A list of the factory patches at
+  the top of each Inspector would do. The same is asked for effects below.
+- **`space` on a bus moves the reverb's mix.** The dry sound reaches the output beside
+  the bus, so a mix below 1 doubles it. A send level that can be pulled would be the
+  right thing for `space` to move there.
+- **A semi-modular instrument with no tables or samples is silent and says nothing.** A
+  patch that needs them should name what is missing.
 
 Found by the twelve factory graphs (phase 9, M12;
 [log](Done/Phase9-ModularGraphInstrument.md) §10.10):

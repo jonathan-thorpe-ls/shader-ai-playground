@@ -10,6 +10,7 @@
     --knob-track-color: var(--sound-surface-raised);
     --knob-value-color: var(--sound-accent);
     --knob-pointer-color: var(--sound-text);
+    --knob-moved-color: var(--sound-accent-alternate);
     --knob-line-width: 5;
 }
 
@@ -19,6 +20,10 @@
 
 .sound-knob--dragging {
     --knob-value-color: var(--sound-accent-alternate);
+}
+
+.sound-knob--idle {
+    opacity: 0.4;
 }
 
 .sound-knob:disabled {

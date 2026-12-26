@@ -507,7 +507,7 @@
   },
   {
    "id": "Macro1Name",
-   "text": "Turn"
+   "text": "Brightness"
   },
   {
    "id": "Macro2Name",
@@ -515,11 +515,11 @@
   },
   {
    "id": "Macro3Name",
-   "text": "Gate"
+   "text": "Motion"
   },
   {
    "id": "Macro4Name",
-   "text": "Haze"
+   "text": "Space"
   }
  ],
  "tags": [

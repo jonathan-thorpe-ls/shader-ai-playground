@@ -11,17 +11,19 @@ written on 2026-12-19, was built and finished on 2026-12-20 at the
 owner's request; what it left open is below (source "P2").
 [Phase 3: Shaping Layouts](Done/Phase3-ShapingLayouts.md), written on
 2026-12-23, was finished on 2026-12-26; what it left open is below
-(source "P3"). No phase is in progress.
-**[Phase 4: Sound As Channels](Phase4-SoundAsChannels.md)**, written on
-2026-12-25, is planned and not started; it took up the subtractive synth
-and the scraped resonator played from gestures, which were in §4.
+(source "P3").
+[Phase 4: Sound As Channels](Done/Phase4-SoundAsChannels.md), written on
+2026-12-25, was finished on 2026-12-26; what it left open is below (source
+"P4"). It took up the subtractive synth and the scraped resonator played from
+gestures. No phase is in progress, and the next has no plan.
 Sources: "Brief" is the owner's brief ([Done/Ideas.md](Done/Ideas.md));
 "Answers" are the owner's answers of 2026-12-19
 ([Design](Design.md) §11.1); "Design" is [Design.md](Design.md); "P1"
 is the [Phase 1 plan and log](Done/Phase1-ContactsToNotes.md); "P2"
 is the [Phase 2 plan and log](Done/Phase2-PitchedLayouts.md); "P3" is
 the [Phase 3 plan and log](Done/Phase3-ShapingLayouts.md); "P4" is the
-[Phase 4 plan](Phase4-SoundAsChannels.md).
+[Phase 4 plan and log](Done/Phase4-SoundAsChannels.md); "Tutorial" is
+[Play a synth from a channel](Tutorials/PlayASynthFromAChannel.md).
 
 ## Contents
 
@@ -40,13 +42,25 @@ the [Phase 3 plan and log](Done/Phase3-ShapingLayouts.md); "P4" is the
 | --- | --- |
 | P3 M11 | **Judge Phase 3**: can an instrument now be shaped by eye, and is the next step the hand in VR? Say, if you listened, how the three scenes in `Unity/Assets/Scenes/VirtualInstrument/Phase3` sound: only tests are recorded as having heard them |
 | P3 §2.4 | Answer what Phase 3 left open: what "shape" of an object means (O2; taken as the choice of a primitive); which width objects take between two curves (O4; taken as the template's, with *Fill* a choice); whether a layout between two curves should begin on Unity's splines (taken: it begins on its own curves, and a button makes splines of them) |
-| P4 §2.4 | Say when Phase 4 may start (O1; Sound Phase 9, whose files it shares, and Phase 3 of this section both finished on 2026-12-26), and whether its work on the sound engine stays in it or becomes a phase of Sound first (O2). Confirm or change its sixteen defaults ([plan](Phase4-SoundAsChannels.md) §2.2) |
+| P4 O3 | **Which way the older scenes play their synth from now on.** The eleven scenes of phases 1 to 3 (the strike bench, the keyboard, the harp and so on) send a contact's gesture to the wavetable instrument through *Gesture Voices* and a *response*: a list of rows written for one patch, naming that patch's own parameters. Phase 4 added a second way: a *Sound Map* and a *Voice Player*, whose mapping uses the common words and plays any synth. Either the older scenes are rebuilt on the second way, and *Gesture Voices* can be retired in time, or both ways are kept. For moving: one way to learn and maintain, and any scene could play any synth. Against: those scenes were tuned by ear with their responses, which reach details the seven words do not; a contact costs about twice as much (4.4 µs a frame and not 2.0). A response can be turned into a sound mapping that sends the synth the same events ([Design](Design.md) §15.5), so moving need not change how they sound. The owner asked on 2026-12-26 what the question means; until answered both are kept |
+| P4 M12 | Follow the [tutorial](Tutorials/PlayASynthFromAChannel.md) by hand: its steps were run by a script, and nobody listened |
 | P1 §7 | Confirm or change the eighteen defaults of the Phase 1 plan (§2.2). The phase started on 2026-12-19 at the owner's request with them as written; D3 and D5 were corrected while building (P1 §9.1, §9.4) |
 | P2 §7 | Confirm or change the twenty-four defaults of the Phase 2 plan (§2.2). The owner asked for the phase on 2026-12-20; its defaults were taken as written. Two were changed at its M0 and are in its §9.1: the library's folder is `PitchLibrary/`, and the octave of middle C is set per layout, not for the project |
 | P2 M1, M13 | Read what the measurements found ([Design](Design.md) §13.5 to §13.7): 128 touch volumes under 10 actors cost 0.9 ms of each physics step, so a practical touch layout is about 100 elements for two hands, and collision sources cost nothing at rest; making 128 elements again costs under 1 ms when only pitches change, 5 ms for a new arrangement in a player and 180 ms with the Editor's undo, and allocates at least 120 KB |
 | P2 M11 | **Checkpoint 2b** (not held: the owner asked on 2026-12-20 for the phase to be completed; [P2](Done/Phase2-PitchedLayouts.md) §9.11). Starting from an empty scene and the window (*Sonosthesia > Virtual Instrument > Pitched Layouts > Window*), make a harp and a drum kit by hand: from a preset, then changed, or from nothing with the Inspector and the five templates. Play `3 Kit And Bars` and `4 Dome And Grid` in `Unity/Assets/Scenes/VirtualInstrument/Phase2`, and listen. Say where the tools were in the way, and which arrangement or preset is missing |
 | P2 M14 | Judge the phase: are these the tools to build an instrument with, and what should be edited in VR first |
 | P1 M10 | Read the measurements of delay and cost ([Design](Design.md) §9, §10): the delay after the physics step was the same for every strike to 1 to 2.6 ms; the path costs about 2 µs a stream a frame |
+
+Checkpoint 4a (the seven words on the factory patches, and the names) was
+passed on 2026-12-26: no old name comes back, and three of this section's
+patches were given the words (P4 §10). Checkpoint 4b (the four scenes, the
+mappings and the return to rest) was passed the same day: "checkpoint 4b ok, give
+Breath the common words too, continue". After the close, the owner judged Phase 4 a
+good basis for the mappings between synths and touches and collisions, which will then
+be used in VR; confirmed its sixteen defaults; left the graph instruments out of
+scope (they are in Sound's [Backlog](../Sound/Backlog.md) §5); and left the copies of
+patches in the scenes of XR Interaction and Reactive Geometry as they are for the
+moment.
 
 Checkpoint 3a (a layout that follows its properties, the handles, the
 shapes, no flicker) was passed on 2026-12-23: "the scaling is good", and,
@@ -73,7 +87,8 @@ fields (§4).
 
 ## 2. Decisions to confirm
 
-The documents were written with these. None is confirmed.
+The documents were written with these. None is confirmed. The sixteen defaults of
+Phase 4 were, on 2026-12-26.
 
 | What | Where | Note |
 | --- | --- | --- |
@@ -88,6 +103,7 @@ The documents were written with these. None is confirmed.
 | What Phase 2 decided while building | [Design](Design.md) §11.4 | The library in `PitchLibrary/`; the octave of middle C per layout; arrangements as an enum and blocks of parameters; a rebuild only when the definition's hash changed; the channel names `layout-touch` and `layout-strike`; a cylinder's collider its mesh; presets made by code and written as assets; the run-time factory in Play Mode; the mallets of scene 3 swept; a finger that presses along an element's up |
 | The cut into phases after the first | [Overview](Overview.md) §4 | The owner chose hands and controllers in VR as Phase 2 on 2026-12-19, then made Pitched Layouts Phase 2 the same day and postponed hands in VR, which has no number. What follows, and its order, are the planner's |
 | Which headset | [Overview](Overview.md) §4 | Answered on 2026-12-24 for [XR Interaction](../XRInteraction/Overview.md) §7: mostly the Toolkit's simulator, and a Quest 2 or 3 over Quest Link on the Windows machine for now, compatible with others as far as OpenXR allows. How a phase of hands in VR is checked across the two machines is for its plan |
+| What Phase 4 decided while building | [Design](Design.md) §11.6 | A lack is no problem; a merge for two mappings; a voice that waits for the audio |
 | The brief is kept as written | [Done/Ideas.md](Done/Ideas.md) | It was `Docs/VirtualIntrument/Ideas.md`; the folder was renamed with the owner's word and the brief moved to `Done/` as the Link section's was |
 
 ## 3. The phases planned
@@ -97,8 +113,8 @@ The documents were written with these. None is confirmed.
 | 1 | **Phase 1: Contacts to notes.** The package `com.sonosthesia.instrument`: the `gesture` schema, the gesture map and its mapping asset, a response per patch, the consumer that plays the wavetable instrument, takes, four patches and four scenes of primitives in the Editor | **Finished** on 2026-12-19 ([plan and log](Done/Phase1-ContactsToNotes.md), its summary at the top of §9). Its defaults are unconfirmed (§2), and the owner's checks of M9 to M11 are in §1 |
 | 2 | **Phase 2: Pitched Layouts.** Tools in the Editor that make and arrange many objects playing one instrument, each with a pitch. Three assemblies in the package: pitch (the notations of a pitch, tunings, scales, pitch sets, a library of data files), layout (seven arrangements, the layout component, elements, overrides, templates, presets, control points) and the layout's Editor (an Inspector, Scene view tools, a window with the library and the presets). Four scenes | **Finished** on 2026-12-20 ([plan and log](Done/Phase2-PitchedLayouts.md), its summary at the top of §9). Its defaults (D1 to D24) are unconfirmed (§2); Checkpoint 2a was passed, Checkpoint 2b and the judgement of the phase are the owner's (§1). Built on [Control Channels Phase 7](../ControlChannels/Done/Phase7-PitchedContacts.md); `GesturePitch` was removed for that phase's component |
 | 3 | **Phase 3: Shaping Layouts.** A layout that follows every change of its properties, in Edit Mode and Play Mode; Scene view handles for the size and shape of the objects; no z-fighting; objects laid out along a Bézier curve, or fitted between two, the layout's own curves or Unity's splines. Two presets, three scenes | **Finished** on 2026-12-26 ([plan and log](Done/Phase3-ShapingLayouts.md), its summary at the top of §9). The owner passed both checkpoints; its defaults are unconfirmed (§2), and the judgement of the phase is the owner's (§1) |
-| 4 | **Phase 4: Sound As Channels.** A voice channel and a shared channel for every synthesizer, in a new bridge package `com.sonosthesia.sound.channels`; rest values, signed macros and macros per voice in the sound engine; seven common words in the factory patches; one mapping for every instrument; four scenes and a tutorial | **Planned** on 2026-12-25 at the owner's request, not started ([plan](Phase4-SoundAsChannels.md)). It waits for the owner's word (§1) |
-| No number | **Hands and controllers in VR.** No plan. Postponed by the owner on 2026-12-19, when Pitched Layouts took the number 2. The same contacts under hands and controllers: the hand's touch actors of `com.sonosthesia.channels.xr` with contact profiles of their own (a fingertip sharp and light, a palm blunt and heavy), the scenes of Phase 1 at a hand's scale, the delay from a hand to its sound | The owner judged Phase 1 not quite ready for a hand: the hand's pose in the touch channel comes first (§4). A PC VR headset from a Windows machine (§2). Control Channels has not had its hand tracking checked on a headset; its thresholds are first guesses |
+| 4 | **Phase 4: Sound As Channels.** A voice channel and a shared channel for every synthesizer, in a new bridge package `com.sonosthesia.sound.channels`; rest values, signed macros and macros per voice in the sound engine; seven common words in the factory patches; one mapping for every instrument; four scenes and a tutorial | **Finished** on 2026-12-26 ([plan and log](Done/Phase4-SoundAsChannels.md), its summary at the top of §10). The owner passed both checkpoints, confirmed its defaults and judged it a good basis for touches and collisions, and then for VR. Whether the older scenes move to it is open (§1) |
+| No number | **Hands and controllers in VR.** No plan. It plays through the mappings between contacts and synths of Phase 4, which the owner judged a good basis for it (2026-12-26). Postponed by the owner on 2026-12-19, when Pitched Layouts took the number 2. The same contacts under hands and controllers: the hand's touch actors of `com.sonosthesia.channels.xr` with contact profiles of their own (a fingertip sharp and light, a palm blunt and heavy), the scenes of Phase 1 at a hand's scale, the delay from a hand to its sound | The owner judged Phase 1 not quite ready for a hand: the hand's pose in the touch channel comes first (§4). A PC VR headset from a Windows machine (§2). Control Channels has not had its hand tracking checked on a headset; its thresholds are first guesses |
 
 ## 4. P1: next
 
@@ -119,10 +135,14 @@ The documents were written with these. None is confirmed.
 | Sharpness from the primitive's geometry, with an authored trim | A small sphere is sharp and a large one blunt; a box has a corner, an edge and a face; a capsule an end and a side. Scaling a primitive would then change its sound. The owner chose authored values for Phase 1. It belongs in the collision and touch sources | Answers |
 | One note across both kinds of contact | A strike through the physics collision that becomes a hold through an overlap volume, on one object, as one note. Phase 1 gives an object one kind (P1 D7) | Design §12 |
 | More gestures on the same vocabulary: bowing and rubbing, a continuous surface whose position is the pitch, two bodies on one note | Each needs a scene of its own and may need a field (a grain, a weight apart from energy, a bend). The owner chose ten fields; a thirteen-field list was offered with these three | Answers |
-| A MIDI or MPE note mapped into the gesture channel | So that a keyboard plays the same responses. A mapping from the `note` schema of `com.sonosthesia.midi.channels`; a dependency on that package, for the owner to decide. [Phase 4](Phase4-SoundAsChannels.md) maps a note to its voice channel directly, by field names and with no such dependency, which may make this unnecessary | Design §11.1 |
+| A MIDI or MPE note mapped into the gesture channel | So that a keyboard plays the same responses. A mapping from the `note` schema of `com.sonosthesia.midi.channels`; a dependency on that package, for the owner to decide. Since [Phase 4](Done/Phase4-SoundAsChannels.md) a note plays a voice channel directly, through the mapping *Note To Voice* and with no such dependency, which may make this unnecessary | Design §11.1 |
 | **The cost in a player build** | Phase 1 measured the map and the consumer in the Editor, Edit Mode: about 1.7 µs and 0.25 µs a stream a frame ([Design](Design.md) §10). Measure them in a Release player, with the synth's side, before a hand puts many contacts on at once. A layout made again was measured in the Editor only too ([Design](Design.md) §13.15) | P1 M10; P3 M10 |
 | **A take written by the scene that records it** | Scene 4's take is recorded by scene 1's live test into `Unity/Temp/VirtualInstrument` and copied by hand to `Phase1/Takes`. A menu item that records a scene's pass would keep it in step when scene 1 changes | P1 M9 |
+| **A menu that puts a synth on channels** | Nine components and assets, dragged and typed, for one pad. A menu item on a synth could add the hub's rows, both players and a sound map, and leave the mapping as the only work. With it: a player that takes the synth on its own object when it is added, and field names chosen from a list in a mapping's row and not typed | Tutorial |
+| **A mapping row that does nothing says so** | A new row has 0 for *At From* and *At To*, runs, and moves nothing. The mapping's Inspector could name it | Tutorial |
+| **The cost of the voice map** | 1.45 µs a gesture a frame, most of the new path ([Design](Design.md) §15.7). It works every row in every step; rows whose input did not change could be left out | P4 M13 |
 | Morphing between two drawn envelopes | A patch with a soft and a hard version of each envelope and a morph position per note. Offered as the envelope model and not taken; it belongs to Sound | Answers |
+| **A drone does not come back after an audio reset** | A stream that is held when the audio device changes loses its voice, and the voice player does not begin it again, because it would strike the note twice in every other case. A drone wants it. A choice on the player, or a source that begins its stream again | P4 M10 |
 
 ## 6. P3: later
 
@@ -157,12 +177,11 @@ Recorded so that they are not proposed again as new. None has a plan.
 
 ## 8. For other sections
 
-What the phases found that the sound engine or the channels packages
-lack (their rule 2). Each item was copied to that section's backlog when
-its phase closed: all three below are in Control Channels'
-[Backlog](../ControlChannels/Backlog.md) (the speculative contact and
-`FollowOperation` in its §4, the broad phase in its §5). Nothing was
-found for Sound, and Phase 3 found nothing for any section. After Phase
+What the phases found that
+the sound engine or the channels packages lack (their rule 2). Each item was copied to that section's backlog when
+its phase closed: to Control Channels'
+[Backlog](../ControlChannels/Backlog.md) §4 and §5 and Sound's
+[Backlog](../Sound/Backlog.md) §7. Phase 3 found nothing for any section. After Phase
 1's close, the owner's item on the hand's pose (§4) was added to Control
 Channels' backlog too.
 
@@ -170,3 +189,10 @@ Channels' backlog too.
 | --- | --- | --- |
 | Control Channels | **A touch volume tests every actor, with no broad phase.** Measured for Phase 2 (spike S3, [Design](Design.md) §13.5): 128 touch volumes cost 28 µs a physics step with no actor, 193 µs with 2 actors near and 831 µs with 10, about 0.65 µs per volume and actor; each source also samples each actor again. A broad phase (an actor's bounds against the volume's, or one overlap query per actor that finds the volumes) and one sample per actor per step would let a keyboard of 128 keys under two hands cost little. Measured again at M13 with a meter that sees allocation: 30, 201 and 889 µs, no allocation | P2 M1, M13 |
 | Control Channels | **A speculative contact begins a collision stream with no impulse.** A body with *Continuous Speculative* detection makes contacts with colliders near its path; a `CollisionChannelSource` there, whose minimum impulse is 0 by default, begins a stream. In `3 Kit And Bars` a mallet on one marimba bar began streams on the bars beside it (1 cm away): 26 strikes for 10 mallets. The scene's mallets are swept (*Continuous*) instead. A minimum impulse above 0 by default, or a contact with no impulse left out at the enter, would fix it at the source | P2 M11 |
+| Control Channels | **One operation writes a channel.** Two sound maps cannot write one voice channel; each writes its own and a *Channel Merge* joins them. It works, at the price of two more rows in the hub. Whether several operations may write one channel is that section's to decide | P4 M11 |
+| Sound | **`space` on a bus moves the reverb's mix.** The dry sound reaches the output beside the bus, so a mix below 1 doubles it: scene 3 keeps the mix at 0.2 to be able to open the room. A send level that can be pulled would be the right thing for `space` to move on a bus | P4 M11 |
+| Sound | **A semi-modular instrument with no tables or samples is silent and says nothing.** A patch that needs them should name what is missing | P4 M10 |
+| Control Channels | **Small steps that a first scene stumbles over.** *Scene Default* is off on a new hub, even the only one of its scene; *Pointer Channel Source* does not take the collider on its own object, and says that it has none only in Play Mode | Tutorial |
+| Sound | **A factory patch cannot be loaded in the Inspector**, and a macro cannot be named there. A synth set up by hand stays on *Init*, whose seven words move nothing, unless a script or a panel loads a patch | Tutorial |
+| Visuals | **One stream, one visual voice.** High-level control of a visual for each stream of a channel, as a voice channel gives a synth: the owner named it on 2026-12-26 as a route for future work | Owner, 2026-12-26 |
+| Sound | **The graph instruments on the channels.** Out of scope for Phase 4 by the owner's word: every graph is its own instrument, so how a graph declares its channel fields, and which are per voice and which are shared, has to be worked out first | Owner, 2026-12-26 |

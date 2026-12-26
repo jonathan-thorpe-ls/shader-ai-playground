@@ -247,6 +247,18 @@
    "value": 0.4
   },
   {
+   "id": "Route13Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route13Destination",
+   "value": 32.0
+  },
+  {
+   "id": "Route13Amount",
+   "value": 0.3
+  },
+  {
    "id": "MasterGainDb",
    "value": -1.0
   }
@@ -283,7 +295,7 @@
   },
   {
    "id": "Macro1Name",
-   "text": "Size"
+   "text": "Body"
   },
   {
    "id": "Macro2Name",
@@ -295,7 +307,11 @@
   },
   {
    "id": "Macro4Name",
-   "text": "Bounce"
+   "text": "Space"
+  },
+  {
+   "id": "Macro5Name",
+   "text": "Brightness"
   }
  ],
  "tags": [

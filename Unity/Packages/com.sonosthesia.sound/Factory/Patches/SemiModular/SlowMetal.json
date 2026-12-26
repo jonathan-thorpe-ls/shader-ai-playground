@@ -467,19 +467,19 @@
   },
   {
    "id": "Macro1Name",
-   "text": "Light"
+   "text": "Brightness"
   },
   {
    "id": "Macro2Name",
-   "text": "Rub"
+   "text": "Air"
   },
   {
    "id": "Macro3Name",
-   "text": "Swell"
+   "text": "Motion"
   },
   {
    "id": "Macro4Name",
-   "text": "Depth"
+   "text": "Space"
   }
  ],
  "tags": [

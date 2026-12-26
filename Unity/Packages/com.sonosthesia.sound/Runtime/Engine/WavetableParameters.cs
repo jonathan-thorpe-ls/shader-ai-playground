@@ -439,7 +439,8 @@ namespace Sonosthesia.Sound.Engine
                     default: return new ParamSpec(-1f, 1f, 0f, level);
                 }
             }
-            if (In(parameter, WavetableParam.Macro1, Macros, out _)) return new ParamSpec(0f, 1f, 0f, level);
+            // Signed: the patch's own sound is at 0 (Virtual Instrument phase 4, M3).
+            if (In(parameter, WavetableParam.Macro1, Macros, out _)) return new ParamSpec(-1f, 1f, 0f, level);
 
             switch (parameter)
             {

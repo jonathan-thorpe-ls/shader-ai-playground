@@ -403,3 +403,16 @@ These hold for every phase. The full list, with dates, is in the
   default master gain of -12 dB.
 - Phases are implemented by agents from a written plan, and stop for
   the owner at the play checkpoints the plan names.
+- **Every synth is controlled the same way**: a channel whose streams are
+  its voices, and one whose streams pull together on what all voices
+  share, around the rest values of the loaded patch. Macros run from −1
+  to 1 around the patch's own sound, and are named with seven common
+  words (`brightness`, `grit`, `motion`, `air`, `body`, `ring`, `space`)
+  wherever one fits. The rules in full, for whoever makes or changes an
+  instrument or a patch, are in
+  [Unity/AGENTS.md](../../Unity/AGENTS.md#synth-control-rules), and the
+  decisions in [Design](Design.md) §13.13. The engine and the 64 factory
+  patches of the wavetable and semi-modular instruments follow them since
+  2026-12-26 (§2.22 there). The channels are in a bridge package of
+  [Virtual Instrument](../VirtualInstrument/Design.md#15-sound-channels), built the
+  same day.

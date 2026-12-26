@@ -303,6 +303,30 @@
    "value": 0.08
   },
   {
+   "id": "Route14Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route14Destination",
+   "value": 26.0
+  },
+  {
+   "id": "Route14Amount",
+   "value": 0.2
+  },
+  {
+   "id": "Route15Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route15Destination",
+   "value": 27.0
+  },
+  {
+   "id": "Route15Amount",
+   "value": 0.35
+  },
+  {
    "id": "MasterGainDb",
    "value": -16.0
   }
@@ -343,7 +367,7 @@
   },
   {
    "id": "Macro1Name",
-   "text": "Tear"
+   "text": "Grit"
   },
   {
    "id": "Macro2Name",
@@ -351,11 +375,15 @@
   },
   {
    "id": "Macro3Name",
-   "text": "Shiver"
+   "text": "Motion"
   },
   {
    "id": "Macro4Name",
-   "text": "Echo"
+   "text": "Space"
+  },
+  {
+   "id": "Macro5Name",
+   "text": "Brightness"
   }
  ],
  "tags": [

@@ -165,6 +165,62 @@
         {
             "id": "MasterGainDb",
             "value": -6
+        },
+        {
+            "id": "Route8Source",
+            "value": 19
+        },
+        {
+            "id": "Route8Destination",
+            "value": 58
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.25
+        },
+        {
+            "id": "Route9Source",
+            "value": 20
+        },
+        {
+            "id": "Route9Destination",
+            "value": 16
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.8
+        },
+        {
+            "id": "Route10Source",
+            "value": 21
+        },
+        {
+            "id": "Route10Destination",
+            "value": 19
+        },
+        {
+            "id": "Route10Amount",
+            "value": 0.2
+        },
+        {
+            "id": "Route11Source",
+            "value": 8
+        },
+        {
+            "id": "Route11Scale",
+            "value": 22
+        },
+        {
+            "id": "Route11Destination",
+            "value": 32
+        },
+        {
+            "id": "Route11Amount",
+            "value": 0.5
+        },
+        {
+            "id": "Modulator1Rate",
+            "value": 5
         }
     ],
     "instrument": "Wavetable",
@@ -179,19 +235,35 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Tone"
+            "text": "Brightness"
         },
         {
             "id": "Macro2Name",
-            "text": "Body"
+            "text": "Layer"
         },
         {
             "id": "Macro3Name",
-            "text": "Decay"
+            "text": "Drawbars"
         },
         {
             "id": "Macro4Name",
-            "text": "Echo"
+            "text": "Muffle"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Ring"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Air"
+        },
+        {
+            "id": "Macro7Name",
+            "text": "Grit"
+        },
+        {
+            "id": "Macro8Name",
+            "text": "Motion"
         }
     ],
     "tags": [

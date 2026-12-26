@@ -143,6 +143,34 @@
             "value": 0.01
         },
         {
+            "id": "Route8Source",
+            "value": 8.0
+        },
+        {
+            "id": "Route8Scale",
+            "value": 17.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 22.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.15
+        },
+        {
+            "id": "Route9Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 22.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.3
+        },
+        {
             "id": "NoiseColour",
             "value": 0.3
         },
@@ -175,15 +203,19 @@
         },
         {
             "id": "Macro2Name",
-            "text": "Breath"
+            "text": "Air"
         },
         {
             "id": "Macro3Name",
-            "text": "Vibrato"
+            "text": "Motion"
         },
         {
             "id": "Macro4Name",
             "text": "Hollow"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Brightness"
         }
     ],
     "tags": [

@@ -176,7 +176,8 @@ namespace Sonosthesia.Sound.Engine
             }
             if (parameter >= Modulator1)
                 return WavetableParameters.Spec(WavetableParam.Modulator1Kind + (parameter - Modulator1) % ModulatorStride);
-            if (parameter >= Macro1) return new ParamSpec(0f, 1f, 0f, level);
+            // Signed: the patch's own sound is at 0 (Virtual Instrument phase 4, M3).
+            if (parameter >= Macro1) return new ParamSpec(-1f, 1f, 0f, level);
             if (parameter >= PanA && parameter < PanA + Channels) return new ParamSpec(-1f, 1f, 0f, level);
             if (parameter >= LevelA && parameter < PanA) return new ParamSpec(0f, 1f, 1f, level);
             switch (parameter)
@@ -317,6 +318,10 @@ namespace Sonosthesia.Sound.Engine
                     return s;
             }
         }
+
+        /// <summary>A source as a route's scale: a macro below 0 closes the route (Virtual Instrument phase 4, D7).</summary>
+        public static float AsScale(int source, float value) =>
+            source >= (int)SemiModularSource.Macro1 && source <= (int)SemiModularSource.Macro8 ? VoiceMacros.AsScale(value) : value;
 
         /// <summary>Whether a source is the same for every note, whatever is set; a free modulator is too, when it is free.</summary>
         public static bool IsShared(int source) => source >= (int)SemiModularSource.ModWheel && source <= (int)SemiModularSource.Macro8;

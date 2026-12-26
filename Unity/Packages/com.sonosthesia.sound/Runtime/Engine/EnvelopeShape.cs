@@ -49,6 +49,21 @@ namespace Sonosthesia.Sound.Engine
             }
         }
 
+        /// <summary>The macros that move a point, a bit each from bit 0.</summary>
+        public int MovingMacros
+        {
+            get
+            {
+                int moving = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    if (timeMacro[i] != 0 && timeAmount[i] != 0f) moving |= 1 << timeMacro[i] - 1;
+                    if (levelMacro[i] != 0 && levelAmount[i] != 0f) moving |= 1 << levelMacro[i] - 1;
+                }
+                return moving;
+            }
+        }
+
         public void SetPoint(int index, float seconds, float pointLevel, float pointCurve = 0f)
         {
             if ((uint)index >= MaxPoints) return;

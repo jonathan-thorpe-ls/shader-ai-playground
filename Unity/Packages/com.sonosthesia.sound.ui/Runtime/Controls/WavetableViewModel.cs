@@ -150,13 +150,13 @@ namespace Sonosthesia.Sound.UI
             CyclePoint(CycleBox(_position), j, Sample(_position, j / (float)(PointsPerCycle - 1)));
 
         /// <summary>The marker of the position: on the diagonal along the stack's bottom-left corners.</summary>
-        public Vector2 Marker
+        public Vector2 Marker => MarkerAt(_position);
+
+        /// <summary>The place of a position on that diagonal.</summary>
+        public Vector2 MarkerAt(float position)
         {
-            get
-            {
-                Rect front = CycleBox(0f);
-                return new Vector2(front.xMin, front.yMax) + Diagonal * _position;
-            }
+            Rect front = CycleBox(0f);
+            return new Vector2(front.xMin, front.yMax) + Diagonal * position;
         }
 
         // ------------------------------------------------------------------ gestures

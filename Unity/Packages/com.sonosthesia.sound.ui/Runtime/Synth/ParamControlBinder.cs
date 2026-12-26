@@ -116,6 +116,17 @@ namespace Sonosthesia.Sound.UI.Synth
             _unregister.Add(() => dropdown.UnregisterValueChangedCallback(onChange));
         }
 
+        /// <summary>Other names for a choice's options, as many as before: a drop-down lists them and shows the value of now by its new name.</summary>
+        public void SetChoices(int p, string[] choices)
+        {
+            ParamInfo info = Info(p);
+            info.choices = choices;
+            _info[p] = info;
+            if (!_dropdowns.TryGetValue(p, out DropdownField dropdown)) return;
+            dropdown.choices = new List<string>(choices);
+            Show(p, _get(p));
+        }
+
         /// <summary>
         /// A slider moves over the normalised range, like a knob; its value text goes to a label
         /// with the class <see cref="ReadoutUssClassName"/> beside it (in the same parent).

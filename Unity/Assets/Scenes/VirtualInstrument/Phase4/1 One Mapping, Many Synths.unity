@@ -1,0 +1,3760 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!29 &1
+OcclusionCullingSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_OcclusionBakeSettings:
+    smallestOccluder: 5
+    smallestHole: 0.25
+    backfaceThreshold: 100
+  m_SceneGUID: 00000000000000000000000000000000
+  m_OcclusionCullingData: {fileID: 0}
+--- !u!104 &2
+RenderSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 10
+  m_Fog: 0
+  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  m_FogMode: 3
+  m_FogDensity: 0.01
+  m_LinearFogStart: 0
+  m_LinearFogEnd: 300
+  m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
+  m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
+  m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
+  m_AmbientIntensity: 1
+  m_AmbientMode: 0
+  m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
+  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_HaloStrength: 0.5
+  m_FlareStrength: 1
+  m_FlareFadeSpeed: 3
+  m_HaloTexture: {fileID: 0}
+  m_SpotCookie: {fileID: 10001, guid: 0000000000000000e000000000000000, type: 0}
+  m_DefaultReflectionMode: 0
+  m_DefaultReflectionResolution: 128
+  m_ReflectionBounces: 1
+  m_ReflectionIntensity: 1
+  m_CustomReflection: {fileID: 0}
+  m_Sun: {fileID: 0}
+  m_UseRadianceAmbientProbe: 0
+--- !u!157 &3
+LightmapSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 13
+  m_BakeOnSceneLoad: 0
+  m_GISettings:
+    serializedVersion: 2
+    m_BounceScale: 1
+    m_IndirectOutputScale: 1
+    m_AlbedoBoost: 1
+    m_EnvironmentLightingMode: 0
+    m_EnableBakedLightmaps: 1
+    m_EnableRealtimeLightmaps: 0
+  m_LightmapEditorSettings:
+    serializedVersion: 12
+    m_Resolution: 2
+    m_BakeResolution: 40
+    m_AtlasSize: 1024
+    m_AO: 0
+    m_AOMaxDistance: 1
+    m_CompAOExponent: 1
+    m_CompAOExponentDirect: 0
+    m_ExtractAmbientOcclusion: 0
+    m_Padding: 2
+    m_LightmapParameters: {fileID: 0}
+    m_LightmapsBakeMode: 1
+    m_TextureCompression: 1
+    m_ReflectionCompression: 2
+    m_MixedBakeMode: 2
+    m_BakeBackend: 2
+    m_PVRSampling: 1
+    m_PVRDirectSampleCount: 32
+    m_PVRSampleCount: 512
+    m_PVRBounces: 2
+    m_PVREnvironmentSampleCount: 256
+    m_PVREnvironmentReferencePointCount: 2048
+    m_PVRFilteringMode: 1
+    m_PVRDenoiserTypeDirect: 2
+    m_PVRDenoiserTypeIndirect: 2
+    m_PVRDenoiserTypeAO: 2
+    m_PVRFilterTypeDirect: 0
+    m_PVRFilterTypeIndirect: 0
+    m_PVRFilterTypeAO: 0
+    m_PVREnvironmentMIS: 1
+    m_PVRCulling: 1
+    m_PVRFilteringGaussRadiusDirect: 1
+    m_PVRFilteringGaussRadiusIndirect: 1
+    m_PVRFilteringGaussRadiusAO: 1
+    m_PVRFilteringAtrousPositionSigmaDirect: 0.5
+    m_PVRFilteringAtrousPositionSigmaIndirect: 2
+    m_PVRFilteringAtrousPositionSigmaAO: 1
+    m_ExportTrainingData: 0
+    m_TrainingDataDestination: TrainingData
+    m_LightProbeSampleCountMultiplier: 4
+  m_LightingDataAsset: {fileID: 20201, guid: 0000000000000000f000000000000000, type: 0}
+  m_LightingSettings: {fileID: 0}
+--- !u!196 &4
+NavMeshSettings:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_BuildSettings:
+    serializedVersion: 3
+    agentTypeID: 0
+    agentRadius: 0.5
+    agentHeight: 2
+    agentSlope: 45
+    agentClimb: 0.4
+    ledgeDropHeight: 0
+    maxJumpAcrossDistance: 0
+    minRegionArea: 2
+    manualCellSize: 0
+    cellSize: 0.16666667
+    manualTileSize: 0
+    tileSize: 256
+    buildHeightMesh: 0
+    maxJobWorkers: 0
+    preserveTilesOutsideBounds: 0
+    debug:
+      m_Flags: 0
+  m_NavMeshData: {fileID: 0}
+--- !u!1 &112838609
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 112838610}
+  - component: {fileID: 112838612}
+  - component: {fileID: 112838611}
+  m_Layer: 0
+  m_Name: Body
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &112838610
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 112838609}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 902483848}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &112838611
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 112838609}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: ee89044334fa74a428e853a7b9003149, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &112838612
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 112838609}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &130453721
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 130453723}
+  - component: {fileID: 130453722}
+  m_Layer: 0
+  m_Name: Instrument Round
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &130453722
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 130453721}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad107415eb0ac4ccea17dadede842c6d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.VirtualInstrument.Demos::Sonosthesia.VirtualInstrument.Demos.InstrumentRound
+  take: {fileID: 935248389}
+  lanes:
+  - label: 'Subtractive
+
+      Touch Lead'
+    host: {fileID: 1777206499}
+    player: {fileID: 809317517}
+    block: {fileID: 1103099119}
+  - label: 'Wavetable
+
+      Hollow Lead'
+    host: {fileID: 988265580}
+    player: {fileID: 2099883063}
+    block: {fileID: 1780839450}
+  - label: 'Semi-modular
+
+      Wire And Water'
+    host: {fileID: 238246918}
+    player: {fileID: 1370560357}
+    block: {fileID: 902483848}
+  - label: 'Resonator
+
+      Bronze Plate'
+    host: {fileID: 169620518}
+    player: {fileID: 213480976}
+    block: {fileID: 1205240782}
+--- !u!4 &130453723
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 130453721}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &169620517
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 169620520}
+  - component: {fileID: 169620519}
+  - component: {fileID: 169620518}
+  m_Layer: 0
+  m_Name: Resonator, Bronze Plate
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &169620518
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 169620517}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03e1ea6c44280a042907d21b642d7244, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.ResonatorGenerator
+  latencyFrames: 1056
+  inputPath: 1
+  directLatencyFrames: 384
+  directMarginFrames: 384
+  captureFrames: 0
+  captureBlocks: 0
+  captureDelays: 0
+  captureMargins: 0
+  recordEvents: 0
+  playOnEnable: 1
+  seed: 1
+  initialPatch:
+    name: Bronze Plate
+    formatVersion: 1
+    entries:
+    - id: Tune
+      value: 48
+    - id: Shape
+      value: 2
+    - id: Modes
+      value: 32
+    - id: DecaySeconds
+      value: 8
+    - id: Damping
+      value: 0.2
+    - id: Brightness
+      value: 0.4
+    - id: Roughness
+      value: 0.5
+    - id: Hardness
+      value: 0.8
+    - id: Width
+      value: 0.8
+    - id: ReverbMix
+      value: 0.3
+    - id: ReverbDecaySeconds
+      value: 4
+    - id: MasterGainDb
+      value: -2
+    instrument: Resonator
+    texts: []
+    tags: []
+    envelopes: []
+--- !u!82 &169620519
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 169620517}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!4 &169620520
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 169620517}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &213480975
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 213480977}
+  - component: {fileID: 213480976}
+  m_Layer: 0
+  m_Name: Voices of Resonator, Bronze Plate
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &213480976
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 213480975}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f209e24c815a34cd7a1b8823fedcbc64, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.VoicePlayer
+  channelName: voices
+  synth: {fileID: 169620518}
+  streamMode: 0
+--- !u!4 &213480977
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 213480975}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &238246917
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 238246920}
+  - component: {fileID: 238246919}
+  - component: {fileID: 238246918}
+  m_Layer: 0
+  m_Name: Semi-modular, Wire And Water
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &238246918
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 238246917}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8753847c000ff4dbb9568a40ce9ed13f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.SemiModularSynthGenerator
+  latencyFrames: 1056
+  inputPath: 1
+  directLatencyFrames: 384
+  directMarginFrames: 384
+  captureFrames: 0
+  captureBlocks: 0
+  captureDelays: 0
+  captureMargins: 0
+  recordEvents: 0
+  playOnEnable: 1
+  seed: 1
+  tables: {fileID: 11400000, guid: 2e93373d53ac83d4ca388d7cd2919414, type: 2}
+  samples: {fileID: 11400000, guid: 92249897c8e764ca29ce4c753fa51cd6, type: 2}
+  initialPatch:
+    name: Wire And Water
+    formatVersion: 1
+    entries:
+    - id: A.MovedBy
+      value: 0
+    - id: A.MovedByAmount
+      value: 0
+    - id: A.Transpose
+      value: 0
+    - id: A.Start
+      value: 0
+    - id: A.KeyFollow
+      value: 1
+    - id: A.Sample
+      value: 2
+    - id: A.Loop
+      value: 1
+    - id: B.MovedBy
+      value: 0
+    - id: B.MovedByAmount
+      value: 0
+    - id: B.Transpose
+      value: 0
+    - id: B.Amount
+      value: 0.8
+    - id: B.Ratio
+      value: 3.01
+    - id: B.Position
+      value: 0
+    - id: B.SecondPosition
+      value: 0
+    - id: B.Table
+      value: 10
+    - id: B.SecondTable
+      value: 0
+    - id: B.Detune
+      value: 12
+    - id: B.Unison
+      value: 0
+    - id: A1.On
+      value: 1
+    - id: A1.Mix
+      value: 1
+    - id: A1.Level
+      value: 0
+    - id: A1.Cutoff
+      value: 2600
+    - id: A1.Resonance
+      value: 0.1
+    - id: A1.KeyFollow
+      value: 0.4
+    - id: A1.Response
+      value: 0
+    - id: B1.On
+      value: 1
+    - id: B1.Mix
+      value: 0.5
+    - id: B1.Level
+      value: 0
+    - id: B1.Frequency
+      value: 392
+    - id: B1.Feedback
+      value: 0.75
+    - id: B1.Damping
+      value: 5000
+    - id: B1.KeyFollow
+      value: 1
+    - id: O1.On
+      value: 1
+    - id: O1.Mix
+      value: 0.08
+    - id: O1.Level
+      value: 0
+    - id: O1.Time
+      value: 0.5
+    - id: O1.Feedback
+      value: 0.35
+    - id: O1.Spacing
+      value: 0.6
+    - id: O1.LowCut
+      value: 200
+    - id: O1.HighCut
+      value: 4200
+    - id: O1.Width
+      value: 0.8
+    - id: O1.Wobble
+      value: 0.1
+    - id: O1.CountIn
+      value: 1
+    - id: O2.On
+      value: 1
+    - id: O2.Mix
+      value: 0.08
+    - id: O2.Level
+      value: 0
+    - id: O2.Decay
+      value: 1.6
+    - id: O2.Damping
+      value: 0.4
+    - id: O2.Size
+      value: 1
+    - id: O2.Predelay
+      value: 0.01
+    - id: O2.Diffusion
+      value: 1
+    - id: O2.Bandwidth
+      value: 10000
+    - id: O2.Modulation
+      value: 0.3
+    - id: LevelA
+      value: 1
+    - id: LevelB
+      value: 0.45
+    - id: LevelC
+      value: 1
+    - id: PanA
+      value: 0
+    - id: PanB
+      value: 0
+    - id: PanC
+      value: 0
+    - id: VelocitySensitivity
+      value: 1
+    - id: VoiceMode
+      value: 0
+    - id: GlideSeconds
+      value: 0
+    - id: BendRange
+      value: 2
+    - id: Tempo
+      value: 120
+    - id: MasterGainDb
+      value: -8
+    - id: Macro1
+      value: 0
+    - id: Macro2
+      value: 0
+    - id: Macro3
+      value: 0
+    - id: Macro4
+      value: 0
+    - id: Macro5
+      value: 0
+    - id: Macro6
+      value: 0
+    - id: Macro7
+      value: 0
+    - id: Macro8
+      value: 0
+    - id: Modulator1Kind
+      value: 0
+    - id: Modulator1Shape
+      value: 0
+    - id: Modulator1Rate
+      value: 2
+    - id: Modulator1Sync
+      value: 0
+    - id: Modulator1Division
+      value: 4
+    - id: Modulator1Trigger
+      value: 0
+    - id: Modulator1Steps
+      value: 8
+    - id: Modulator1Glide
+      value: 0
+    - id: Modulator1Step1
+      value: 0
+    - id: Modulator1Step2
+      value: 0
+    - id: Modulator1Step3
+      value: 0
+    - id: Modulator1Step4
+      value: 0
+    - id: Modulator1Step5
+      value: 0
+    - id: Modulator1Step6
+      value: 0
+    - id: Modulator1Step7
+      value: 0
+    - id: Modulator1Step8
+      value: 0
+    - id: Modulator1Step9
+      value: 0
+    - id: Modulator1Step10
+      value: 0
+    - id: Modulator1Step11
+      value: 0
+    - id: Modulator1Step12
+      value: 0
+    - id: Modulator1Step13
+      value: 0
+    - id: Modulator1Step14
+      value: 0
+    - id: Modulator1Step15
+      value: 0
+    - id: Modulator1Step16
+      value: 0
+    - id: Modulator2Kind
+      value: 0
+    - id: Modulator2Shape
+      value: 0
+    - id: Modulator2Rate
+      value: 2
+    - id: Modulator2Sync
+      value: 0
+    - id: Modulator2Division
+      value: 4
+    - id: Modulator2Trigger
+      value: 0
+    - id: Modulator2Steps
+      value: 8
+    - id: Modulator2Glide
+      value: 0
+    - id: Modulator2Step1
+      value: 0
+    - id: Modulator2Step2
+      value: 0
+    - id: Modulator2Step3
+      value: 0
+    - id: Modulator2Step4
+      value: 0
+    - id: Modulator2Step5
+      value: 0
+    - id: Modulator2Step6
+      value: 0
+    - id: Modulator2Step7
+      value: 0
+    - id: Modulator2Step8
+      value: 0
+    - id: Modulator2Step9
+      value: 0
+    - id: Modulator2Step10
+      value: 0
+    - id: Modulator2Step11
+      value: 0
+    - id: Modulator2Step12
+      value: 0
+    - id: Modulator2Step13
+      value: 0
+    - id: Modulator2Step14
+      value: 0
+    - id: Modulator2Step15
+      value: 0
+    - id: Modulator2Step16
+      value: 0
+    - id: Modulator3Kind
+      value: 0
+    - id: Modulator3Shape
+      value: 0
+    - id: Modulator3Rate
+      value: 2
+    - id: Modulator3Sync
+      value: 0
+    - id: Modulator3Division
+      value: 4
+    - id: Modulator3Trigger
+      value: 0
+    - id: Modulator3Steps
+      value: 8
+    - id: Modulator3Glide
+      value: 0
+    - id: Modulator3Step1
+      value: 0
+    - id: Modulator3Step2
+      value: 0
+    - id: Modulator3Step3
+      value: 0
+    - id: Modulator3Step4
+      value: 0
+    - id: Modulator3Step5
+      value: 0
+    - id: Modulator3Step6
+      value: 0
+    - id: Modulator3Step7
+      value: 0
+    - id: Modulator3Step8
+      value: 0
+    - id: Modulator3Step9
+      value: 0
+    - id: Modulator3Step10
+      value: 0
+    - id: Modulator3Step11
+      value: 0
+    - id: Modulator3Step12
+      value: 0
+    - id: Modulator3Step13
+      value: 0
+    - id: Modulator3Step14
+      value: 0
+    - id: Modulator3Step15
+      value: 0
+    - id: Modulator3Step16
+      value: 0
+    - id: Modulator4Kind
+      value: 0
+    - id: Modulator4Shape
+      value: 0
+    - id: Modulator4Rate
+      value: 2
+    - id: Modulator4Sync
+      value: 0
+    - id: Modulator4Division
+      value: 4
+    - id: Modulator4Trigger
+      value: 0
+    - id: Modulator4Steps
+      value: 8
+    - id: Modulator4Glide
+      value: 0
+    - id: Modulator4Step1
+      value: 0
+    - id: Modulator4Step2
+      value: 0
+    - id: Modulator4Step3
+      value: 0
+    - id: Modulator4Step4
+      value: 0
+    - id: Modulator4Step5
+      value: 0
+    - id: Modulator4Step6
+      value: 0
+    - id: Modulator4Step7
+      value: 0
+    - id: Modulator4Step8
+      value: 0
+    - id: Modulator4Step9
+      value: 0
+    - id: Modulator4Step10
+      value: 0
+    - id: Modulator4Step11
+      value: 0
+    - id: Modulator4Step12
+      value: 0
+    - id: Modulator4Step13
+      value: 0
+    - id: Modulator4Step14
+      value: 0
+    - id: Modulator4Step15
+      value: 0
+    - id: Modulator4Step16
+      value: 0
+    - id: Route1Source
+      value: 19
+    - id: Route1Scale
+      value: 0
+    - id: Route1Destination
+      value: 26
+    - id: Route1Amount
+      value: 0.3
+    - id: Route2Source
+      value: 19
+    - id: Route2Scale
+      value: 0
+    - id: Route2Destination
+      value: 7
+    - id: Route2Amount
+      value: 0.3
+    - id: Route3Source
+      value: 20
+    - id: Route3Scale
+      value: 0
+    - id: Route3Destination
+      value: 14
+    - id: Route3Amount
+      value: 0.12
+    - id: Route4Source
+      value: 20
+    - id: Route4Scale
+      value: 0
+    - id: Route4Destination
+      value: 18
+    - id: Route4Amount
+      value: -0.6
+    - id: Route5Source
+      value: 21
+    - id: Route5Scale
+      value: 0
+    - id: Route5Destination
+      value: 63
+    - id: Route5Amount
+      value: 0.4
+    - id: Route6Source
+      value: 21
+    - id: Route6Scale
+      value: 0
+    - id: Route6Destination
+      value: 33
+    - id: Route6Amount
+      value: 0.1
+    - id: Route7Source
+      value: 22
+    - id: Route7Scale
+      value: 0
+    - id: Route7Destination
+      value: 67
+    - id: Route7Amount
+      value: 0.4
+    - id: Route8Source
+      value: 1
+    - id: Route8Scale
+      value: 0
+    - id: Route8Destination
+      value: 26
+    - id: Route8Amount
+      value: 0.15
+    - id: Route9Source
+      value: 16
+    - id: Route9Scale
+      value: 0
+    - id: Route9Destination
+      value: 1
+    - id: Route9Amount
+      value: 0.0833
+    - id: Route10Source
+      value: 17
+    - id: Route10Scale
+      value: 0
+    - id: Route10Destination
+      value: 26
+    - id: Route10Amount
+      value: 0.2
+    - id: Route11Source
+      value: 17
+    - id: Route11Scale
+      value: 0
+    - id: Route11Destination
+      value: 33
+    - id: Route11Amount
+      value: 0.1
+    - id: Route12Source
+      value: 3
+    - id: Route12Scale
+      value: 0
+    - id: Route12Destination
+      value: 10
+    - id: Route12Amount
+      value: 0.6
+    - id: Route13Source
+      value: 3
+    - id: Route13Scale
+      value: 0
+    - id: Route13Destination
+      value: 19
+    - id: Route13Amount
+      value: 0.01
+    - id: Route14Source
+      value: 23
+    - id: Route14Scale
+      value: 0
+    - id: Route14Destination
+      value: 55
+    - id: Route14Amount
+      value: 0.2
+    - id: Route15Source
+      value: 23
+    - id: Route15Scale
+      value: 0
+    - id: Route15Destination
+      value: 56
+    - id: Route15Amount
+      value: 0.2
+    instrument: SemiModular
+    texts:
+    - id: A
+      text: Sample
+    - id: A.Sample
+      text: Plucked Wire
+    - id: B
+      text: Ring
+    - id: B.Table
+      text: Glass
+    - id: B.SecondTable
+      text: Basics
+    - id: A1
+      text: Filter
+    - id: B1
+      text: Comb
+    - id: O1
+      text: Echoes
+    - id: O2
+      text: Plate
+    - id: Macro1Name
+      text: Brightness
+    - id: Macro2Name
+      text: Bow
+    - id: Macro3Name
+      text: Drops
+    - id: Macro4Name
+      text: Space
+    - id: Macro5Name
+      text: Ring
+    tags:
+    - Pluck
+    - Flowing
+    envelopes:
+    - sustain: -1
+      loopStart: -1
+      loopEnd: -1
+      beats: 0
+      retriggerBeats: 0
+      points:
+      - time: 0
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.001
+        level: 1
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.3
+        level: 0.3
+        curve: -0.5
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.35
+        level: 0
+        curve: -0.6
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+    - sustain: -1
+      loopStart: -1
+      loopEnd: -1
+      beats: 0
+      retriggerBeats: 0
+      points:
+      - time: 0
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.002
+        level: 1
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.09
+        level: 0.12
+        curve: -0.8
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.3
+        level: 0
+        curve: -0.7
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+    - sustain: 2
+      loopStart: -1
+      loopEnd: -1
+      beats: 0
+      retriggerBeats: 0
+      points:
+      - time: 0
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.005
+        level: 1
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0.8
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+    - sustain: 2
+      loopStart: -1
+      loopEnd: -1
+      beats: 0
+      retriggerBeats: 0
+      points:
+      - time: 0
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.005
+        level: 1
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0.8
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+    - sustain: 2
+      loopStart: -1
+      loopEnd: -1
+      beats: 0
+      retriggerBeats: 0
+      points:
+      - time: 0
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.005
+        level: 1
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0.8
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+    - sustain: 2
+      loopStart: -1
+      loopEnd: -1
+      beats: 0
+      retriggerBeats: 0
+      points:
+      - time: 0
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.005
+        level: 1
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0.8
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+    - sustain: 2
+      loopStart: -1
+      loopEnd: -1
+      beats: 0
+      retriggerBeats: 0
+      points:
+      - time: 0
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.005
+        level: 1
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0.8
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+    - sustain: 2
+      loopStart: -1
+      loopEnd: -1
+      beats: 0
+      retriggerBeats: 0
+      points:
+      - time: 0
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.005
+        level: 1
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0.8
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+      - time: 0.2
+        level: 0
+        curve: 0
+        timeMacro: 0
+        levelMacro: 0
+        timeAmount: 0
+        levelAmount: 0
+--- !u!82 &238246919
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 238246917}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!4 &238246920
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 238246917}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &421418012
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 421418013}
+  - component: {fileID: 421418015}
+  - component: {fileID: 421418014}
+  m_Layer: 0
+  m_Name: Body
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &421418013
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 421418012}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1780839450}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &421418014
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 421418012}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: b2c43af22bff447b39a687ade953ef93, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &421418015
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 421418012}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &482183814
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 482183815}
+  - component: {fileID: 482183817}
+  - component: {fileID: 482183816}
+  m_Layer: 0
+  m_Name: Floor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &482183815
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 482183814}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.06, z: 0}
+  m_LocalScale: {x: 6, y: 0.02, z: 4}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &482183816
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 482183814}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 2bf774e0484e04ce59f3833dcaed7dbc, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &482183817
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 482183814}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &504778199
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 504778200}
+  - component: {fileID: 504778202}
+  - component: {fileID: 504778201}
+  m_Layer: 0
+  m_Name: Body
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &504778200
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 504778199}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1205240782}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &504778201
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 504778199}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 8e5c71bc4d221485eb572fd5c4b70e29, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &504778202
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 504778199}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &572196219
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 572196220}
+  - component: {fileID: 572196221}
+  m_Layer: 0
+  m_Name: Light
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &572196220
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 572196219}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.40821794, y: -0.23456973, z: 0.10938166, w: 0.8754261}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!108 &572196221
+Light:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 572196219}
+  m_Enabled: 1
+  serializedVersion: 13
+  m_Type: 1
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 1.2
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.802082
+  m_CookieSize2D: {x: 0.5, y: 0.5}
+  m_Shadows:
+    m_Type: 2
+    m_Resolution: -1
+    m_CustomResolution: -1
+    m_Strength: 1
+    m_Bias: 0.05
+    m_NormalBias: 0.4
+    m_NearPlane: 0.2
+    m_CullingMatrixOverride:
+      e00: 1
+      e01: 0
+      e02: 0
+      e03: 0
+      e10: 0
+      e11: 1
+      e12: 0
+      e13: 0
+      e20: 0
+      e21: 0
+      e22: 1
+      e23: 0
+      e30: 0
+      e31: 0
+      e32: 0
+      e33: 1
+    m_UseCullingMatrixOverride: 0
+  m_Cookie: {fileID: 0}
+  m_DrawHalo: 0
+  m_Flare: {fileID: 0}
+  m_RenderMode: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingLayerMask: 1
+  m_Lightmapping: 4
+  m_LightShadowCasterMode: 0
+  m_AreaSize: {x: 1, y: 1}
+  m_BounceIntensity: 1
+  m_ColorTemperature: 6570
+  m_UseColorTemperature: 0
+  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_UseBoundingSphereOverride: 0
+  m_UseViewFrustumForShadowCasterCull: 1
+  m_ForceVisible: 0
+  m_ShapeRadius: 0.025
+  m_ShadowAngle: 0
+  m_LightUnit: 1
+  m_LuxAtDistance: 1
+  m_EnableSpotReflector: 1
+--- !u!1 &585802179
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 585802180}
+  - component: {fileID: 585802182}
+  - component: {fileID: 585802181}
+  m_Layer: 0
+  m_Name: Body
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &585802180
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 585802179}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1103099119}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &585802181
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 585802179}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: e1164211a47ef44099bb8e507af7327e, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &585802182
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 585802179}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &720041585
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 720041586}
+  - component: {fileID: 720041587}
+  m_Layer: 0
+  m_Name: Gesture To Voice
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &720041586
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 720041585}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1806621322}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &720041587
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 720041585}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef2df827c50414ac6a1c8c2f48a68fb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.SoundMap
+  input: gestures
+  output: voices
+  mapping: {fileID: 11400000, guid: 4f75b78ef4ce04b15a7031d2ba36ceda, type: 2}
+  defaultPitch: 60
+--- !u!1 &748016574
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 748016575}
+  m_Layer: 0
+  m_Name: 1 One Mapping, Many Synths
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &748016575
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 748016574}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1606362680}
+  - {fileID: 572196220}
+  - {fileID: 482183815}
+  - {fileID: 1806621322}
+  - {fileID: 1777206501}
+  - {fileID: 809317518}
+  - {fileID: 1103099119}
+  - {fileID: 988265582}
+  - {fileID: 2099883064}
+  - {fileID: 1780839450}
+  - {fileID: 238246920}
+  - {fileID: 1370560358}
+  - {fileID: 902483848}
+  - {fileID: 169620520}
+  - {fileID: 213480977}
+  - {fileID: 1205240782}
+  - {fileID: 130453723}
+  - {fileID: 1600128929}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &809317516
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 809317518}
+  - component: {fileID: 809317517}
+  m_Layer: 0
+  m_Name: Voices of Subtractive, Touch Lead
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &809317517
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 809317516}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f209e24c815a34cd7a1b8823fedcbc64, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.VoicePlayer
+  channelName: voices
+  synth: {fileID: 1777206499}
+  streamMode: 0
+--- !u!4 &809317518
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 809317516}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &902483847
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 902483848}
+  m_Layer: 0
+  m_Name: Block 3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &902483848
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 902483847}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.15000004, y: -0.05, z: 0}
+  m_LocalScale: {x: 0.18, y: 0.35, z: 0.18}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 112838610}
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &935248388
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 935248390}
+  - component: {fileID: 935248389}
+  m_Layer: 0
+  m_Name: Take Player
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &935248389
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 935248388}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8af5266d4be304b80a4c73d5fedd2f2e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Instrument::Sonosthesia.Instrument.TakePlayer
+  channelName: gestures
+  take: {fileID: 4900000, guid: 27138c82fad3f40cfb44ebcf39488762, type: 3}
+  loop: 1
+  gap: 2
+  playModeOnly: 1
+--- !u!4 &935248390
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 935248388}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1806621322}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &988265579
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 988265582}
+  - component: {fileID: 988265581}
+  - component: {fileID: 988265580}
+  m_Layer: 0
+  m_Name: Wavetable, Hollow Lead
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &988265580
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 988265579}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19f041101ae0ef547baeec24151befe1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.WavetableSynthGenerator
+  latencyFrames: 1056
+  inputPath: 1
+  directLatencyFrames: 384
+  directMarginFrames: 384
+  captureFrames: 0
+  captureBlocks: 0
+  captureDelays: 0
+  captureMargins: 0
+  recordEvents: 0
+  playOnEnable: 1
+  seed: 1
+  tables: {fileID: 11400000, guid: 2e93373d53ac83d4ca388d7cd2919414, type: 2}
+  initialPatch:
+    name: Hollow Lead
+    formatVersion: 1
+    entries:
+    - id: Osc1Position
+      value: 0.5
+    - id: Osc1Warp
+      value: 3
+    - id: Osc1WarpAmount
+      value: 0.2
+    - id: Osc2Level
+      value: 0.4
+    - id: Osc2Position
+      value: 0.6
+    - id: Osc2Pitch
+      value: 12
+    - id: Filter1Type
+      value: 1
+    - id: Filter1Cutoff
+      value: 5000
+    - id: Env4Point2Time
+      value: 0.01
+    - id: Env4Point3Time
+      value: 0.4
+    - id: Env4Point3Level
+      value: 0.75
+    - id: Env4Point4Time
+      value: 0.3
+    - id: Route1Source
+      value: 12
+    - id: Route1Destination
+      value: 1
+    - id: Route1Amount
+      value: 0.0833
+    - id: Route2Source
+      value: 13
+    - id: Route2Destination
+      value: 6
+    - id: Route2Amount
+      value: 0.35
+    - id: Route3Source
+      value: 15
+    - id: Route3Destination
+      value: 13
+    - id: Route3Amount
+      value: -0.6
+    - id: Route4Source
+      value: 16
+    - id: Route4Destination
+      value: 8
+    - id: Route4Amount
+      value: -0.5
+    - id: Route5Source
+      value: 17
+    - id: Route5Destination
+      value: 10
+    - id: Route5Amount
+      value: 0.7
+    - id: Route6Source
+      value: 18
+    - id: Route6Destination
+      value: 22
+    - id: Route6Amount
+      value: 0.35
+    - id: Route7Source
+      value: 19
+    - id: Route7Destination
+      value: 16
+    - id: Route7Amount
+      value: 0.15
+    - id: Route8Source
+      value: 20
+    - id: Route8Destination
+      value: 59
+    - id: Route8Amount
+      value: 0.45
+    - id: ChorusOn
+      value: 1
+    - id: ChorusMix
+      value: 0.3
+    - id: ReverbOn
+      value: 1
+    - id: ReverbMix
+      value: 0.2
+    - id: MasterGainDb
+      value: -10
+    - id: Osc1Table
+      value: 15
+    - id: Osc1Pitch
+      value: 0
+    - id: Osc1Level
+      value: 1
+    - id: Osc1Balance
+      value: 0
+    - id: Osc1PhaseRestart
+      value: 1
+    - id: Osc2Table
+      value: 9
+    - id: Osc2Warp
+      value: 0
+    - id: Osc2WarpAmount
+      value: 0
+    - id: Osc2Balance
+      value: 0
+    - id: Osc2PhaseRestart
+      value: 1
+    - id: Osc3Table
+      value: 0
+    - id: Osc3Position
+      value: 0
+    - id: Osc3Warp
+      value: 0
+    - id: Osc3WarpAmount
+      value: 0
+    - id: Osc3Pitch
+      value: 0
+    - id: Osc3Level
+      value: 0
+    - id: Osc3Balance
+      value: 0
+    - id: Osc3PhaseRestart
+      value: 1
+    - id: ModOscPitch
+      value: 0
+    - id: ModOscFixed
+      value: 0
+    - id: ModOscFixedHz
+      value: 100
+    - id: RingTarget
+      value: 0
+    - id: PhaseTarget
+      value: 0
+    - id: PositionTarget
+      value: 0
+    - id: FilterFmTarget
+      value: 0
+    - id: RingAmount
+      value: 0
+    - id: PhaseAmount
+      value: 0
+    - id: PositionAmount
+      value: 0
+    - id: FilterFmAmount
+      value: 0
+    - id: NoiseLevel
+      value: 0
+    - id: NoiseColour
+      value: 0
+    - id: NoiseBalance
+      value: 0
+    - id: FeedbackAmount
+      value: 0
+    - id: FeedbackBalance
+      value: 0
+    - id: Filter1Resonance
+      value: 0
+    - id: Filter1KeyTrack
+      value: 0
+    - id: Filter1Level
+      value: 1
+    - id: Filter2Type
+      value: 0
+    - id: Filter2Cutoff
+      value: 1000
+    - id: Filter2Resonance
+      value: 0
+    - id: Filter2KeyTrack
+      value: 0
+    - id: Filter2Level
+      value: 1
+    - id: FilterSerial
+      value: 0
+    - id: FilterMix
+      value: 0.5
+    - id: Insert1Type
+      value: 0
+    - id: Insert1Place
+      value: 0
+    - id: Insert1Amount
+      value: 0
+    - id: Insert1Mix
+      value: 1
+    - id: Insert2Type
+      value: 0
+    - id: Insert2Place
+      value: 0
+    - id: Insert2Amount
+      value: 0
+    - id: Insert2Mix
+      value: 1
+    - id: AmpLevel
+      value: 1
+    - id: Pan
+      value: 0
+    - id: VelocitySensitivity
+      value: 1
+    - id: Env1Points
+      value: 4
+    - id: Env1Sustain
+      value: 3
+    - id: Env1LoopStart
+      value: 0
+    - id: Env1LoopEnd
+      value: 0
+    - id: Env1Point1Time
+      value: 0
+    - id: Env1Point1Level
+      value: 0
+    - id: Env1Point1Curve
+      value: 0
+    - id: Env1Point2Time
+      value: 0.005
+    - id: Env1Point2Level
+      value: 1
+    - id: Env1Point2Curve
+      value: 0
+    - id: Env1Point3Time
+      value: 0.2
+    - id: Env1Point3Level
+      value: 0.8
+    - id: Env1Point3Curve
+      value: 0
+    - id: Env1Point4Time
+      value: 0.2
+    - id: Env1Point4Level
+      value: 0
+    - id: Env1Point4Curve
+      value: 0
+    - id: Env1Point5Time
+      value: 0.1
+    - id: Env1Point5Level
+      value: 0
+    - id: Env1Point5Curve
+      value: 0
+    - id: Env1Point6Time
+      value: 0.1
+    - id: Env1Point6Level
+      value: 0
+    - id: Env1Point6Curve
+      value: 0
+    - id: Env1Point7Time
+      value: 0.1
+    - id: Env1Point7Level
+      value: 0
+    - id: Env1Point7Curve
+      value: 0
+    - id: Env1Point8Time
+      value: 0.1
+    - id: Env1Point8Level
+      value: 0
+    - id: Env1Point8Curve
+      value: 0
+    - id: Env2Points
+      value: 4
+    - id: Env2Sustain
+      value: 3
+    - id: Env2LoopStart
+      value: 0
+    - id: Env2LoopEnd
+      value: 0
+    - id: Env2Point1Time
+      value: 0
+    - id: Env2Point1Level
+      value: 0
+    - id: Env2Point1Curve
+      value: 0
+    - id: Env2Point2Time
+      value: 0.005
+    - id: Env2Point2Level
+      value: 1
+    - id: Env2Point2Curve
+      value: 0
+    - id: Env2Point3Time
+      value: 0.2
+    - id: Env2Point3Level
+      value: 0.8
+    - id: Env2Point3Curve
+      value: 0
+    - id: Env2Point4Time
+      value: 0.2
+    - id: Env2Point4Level
+      value: 0
+    - id: Env2Point4Curve
+      value: 0
+    - id: Env2Point5Time
+      value: 0.1
+    - id: Env2Point5Level
+      value: 0
+    - id: Env2Point5Curve
+      value: 0
+    - id: Env2Point6Time
+      value: 0.1
+    - id: Env2Point6Level
+      value: 0
+    - id: Env2Point6Curve
+      value: 0
+    - id: Env2Point7Time
+      value: 0.1
+    - id: Env2Point7Level
+      value: 0
+    - id: Env2Point7Curve
+      value: 0
+    - id: Env2Point8Time
+      value: 0.1
+    - id: Env2Point8Level
+      value: 0
+    - id: Env2Point8Curve
+      value: 0
+    - id: Env3Points
+      value: 4
+    - id: Env3Sustain
+      value: 3
+    - id: Env3LoopStart
+      value: 0
+    - id: Env3LoopEnd
+      value: 0
+    - id: Env3Point1Time
+      value: 0
+    - id: Env3Point1Level
+      value: 0
+    - id: Env3Point1Curve
+      value: 0
+    - id: Env3Point2Time
+      value: 0.005
+    - id: Env3Point2Level
+      value: 1
+    - id: Env3Point2Curve
+      value: 0
+    - id: Env3Point3Time
+      value: 0.2
+    - id: Env3Point3Level
+      value: 0.8
+    - id: Env3Point3Curve
+      value: 0
+    - id: Env3Point4Time
+      value: 0.2
+    - id: Env3Point4Level
+      value: 0
+    - id: Env3Point4Curve
+      value: 0
+    - id: Env3Point5Time
+      value: 0.1
+    - id: Env3Point5Level
+      value: 0
+    - id: Env3Point5Curve
+      value: 0
+    - id: Env3Point6Time
+      value: 0.1
+    - id: Env3Point6Level
+      value: 0
+    - id: Env3Point6Curve
+      value: 0
+    - id: Env3Point7Time
+      value: 0.1
+    - id: Env3Point7Level
+      value: 0
+    - id: Env3Point7Curve
+      value: 0
+    - id: Env3Point8Time
+      value: 0.1
+    - id: Env3Point8Level
+      value: 0
+    - id: Env3Point8Curve
+      value: 0
+    - id: Env4Points
+      value: 4
+    - id: Env4Sustain
+      value: 3
+    - id: Env4LoopStart
+      value: 0
+    - id: Env4LoopEnd
+      value: 0
+    - id: Env4Point1Time
+      value: 0
+    - id: Env4Point1Level
+      value: 0
+    - id: Env4Point1Curve
+      value: 0
+    - id: Env4Point2Level
+      value: 1
+    - id: Env4Point2Curve
+      value: 0
+    - id: Env4Point3Curve
+      value: 0
+    - id: Env4Point4Level
+      value: 0
+    - id: Env4Point4Curve
+      value: 0
+    - id: Env4Point5Time
+      value: 0.1
+    - id: Env4Point5Level
+      value: 0
+    - id: Env4Point5Curve
+      value: 0
+    - id: Env4Point6Time
+      value: 0.1
+    - id: Env4Point6Level
+      value: 0
+    - id: Env4Point6Curve
+      value: 0
+    - id: Env4Point7Time
+      value: 0.1
+    - id: Env4Point7Level
+      value: 0
+    - id: Env4Point7Curve
+      value: 0
+    - id: Env4Point8Time
+      value: 0.1
+    - id: Env4Point8Level
+      value: 0
+    - id: Env4Point8Curve
+      value: 0
+    - id: Modulator1Kind
+      value: 0
+    - id: Modulator1Shape
+      value: 0
+    - id: Modulator1Rate
+      value: 2
+    - id: Modulator1Sync
+      value: 0
+    - id: Modulator1Division
+      value: 4
+    - id: Modulator1Trigger
+      value: 0
+    - id: Modulator1Steps
+      value: 8
+    - id: Modulator1Glide
+      value: 0
+    - id: Modulator1Step1
+      value: 0
+    - id: Modulator1Step2
+      value: 0
+    - id: Modulator1Step3
+      value: 0
+    - id: Modulator1Step4
+      value: 0
+    - id: Modulator1Step5
+      value: 0
+    - id: Modulator1Step6
+      value: 0
+    - id: Modulator1Step7
+      value: 0
+    - id: Modulator1Step8
+      value: 0
+    - id: Modulator1Step9
+      value: 0
+    - id: Modulator1Step10
+      value: 0
+    - id: Modulator1Step11
+      value: 0
+    - id: Modulator1Step12
+      value: 0
+    - id: Modulator1Step13
+      value: 0
+    - id: Modulator1Step14
+      value: 0
+    - id: Modulator1Step15
+      value: 0
+    - id: Modulator1Step16
+      value: 0
+    - id: Modulator2Kind
+      value: 0
+    - id: Modulator2Shape
+      value: 0
+    - id: Modulator2Rate
+      value: 2
+    - id: Modulator2Sync
+      value: 0
+    - id: Modulator2Division
+      value: 4
+    - id: Modulator2Trigger
+      value: 0
+    - id: Modulator2Steps
+      value: 8
+    - id: Modulator2Glide
+      value: 0
+    - id: Modulator2Step1
+      value: 0
+    - id: Modulator2Step2
+      value: 0
+    - id: Modulator2Step3
+      value: 0
+    - id: Modulator2Step4
+      value: 0
+    - id: Modulator2Step5
+      value: 0
+    - id: Modulator2Step6
+      value: 0
+    - id: Modulator2Step7
+      value: 0
+    - id: Modulator2Step8
+      value: 0
+    - id: Modulator2Step9
+      value: 0
+    - id: Modulator2Step10
+      value: 0
+    - id: Modulator2Step11
+      value: 0
+    - id: Modulator2Step12
+      value: 0
+    - id: Modulator2Step13
+      value: 0
+    - id: Modulator2Step14
+      value: 0
+    - id: Modulator2Step15
+      value: 0
+    - id: Modulator2Step16
+      value: 0
+    - id: Modulator3Kind
+      value: 0
+    - id: Modulator3Shape
+      value: 0
+    - id: Modulator3Rate
+      value: 2
+    - id: Modulator3Sync
+      value: 0
+    - id: Modulator3Division
+      value: 4
+    - id: Modulator3Trigger
+      value: 0
+    - id: Modulator3Steps
+      value: 8
+    - id: Modulator3Glide
+      value: 0
+    - id: Modulator3Step1
+      value: 0
+    - id: Modulator3Step2
+      value: 0
+    - id: Modulator3Step3
+      value: 0
+    - id: Modulator3Step4
+      value: 0
+    - id: Modulator3Step5
+      value: 0
+    - id: Modulator3Step6
+      value: 0
+    - id: Modulator3Step7
+      value: 0
+    - id: Modulator3Step8
+      value: 0
+    - id: Modulator3Step9
+      value: 0
+    - id: Modulator3Step10
+      value: 0
+    - id: Modulator3Step11
+      value: 0
+    - id: Modulator3Step12
+      value: 0
+    - id: Modulator3Step13
+      value: 0
+    - id: Modulator3Step14
+      value: 0
+    - id: Modulator3Step15
+      value: 0
+    - id: Modulator3Step16
+      value: 0
+    - id: Modulator4Kind
+      value: 0
+    - id: Modulator4Shape
+      value: 0
+    - id: Modulator4Rate
+      value: 2
+    - id: Modulator4Sync
+      value: 0
+    - id: Modulator4Division
+      value: 4
+    - id: Modulator4Trigger
+      value: 0
+    - id: Modulator4Steps
+      value: 8
+    - id: Modulator4Glide
+      value: 0
+    - id: Modulator4Step1
+      value: 0
+    - id: Modulator4Step2
+      value: 0
+    - id: Modulator4Step3
+      value: 0
+    - id: Modulator4Step4
+      value: 0
+    - id: Modulator4Step5
+      value: 0
+    - id: Modulator4Step6
+      value: 0
+    - id: Modulator4Step7
+      value: 0
+    - id: Modulator4Step8
+      value: 0
+    - id: Modulator4Step9
+      value: 0
+    - id: Modulator4Step10
+      value: 0
+    - id: Modulator4Step11
+      value: 0
+    - id: Modulator4Step12
+      value: 0
+    - id: Modulator4Step13
+      value: 0
+    - id: Modulator4Step14
+      value: 0
+    - id: Modulator4Step15
+      value: 0
+    - id: Modulator4Step16
+      value: 0
+    - id: Macro1
+      value: 0
+    - id: Macro2
+      value: 0
+    - id: Macro3
+      value: 0
+    - id: Macro4
+      value: 0
+    - id: Macro5
+      value: 0
+    - id: Macro6
+      value: 0
+    - id: Macro7
+      value: 0
+    - id: Macro8
+      value: 0
+    - id: Route1Scale
+      value: 0
+    - id: Route2Scale
+      value: 0
+    - id: Route3Scale
+      value: 0
+    - id: Route4Scale
+      value: 0
+    - id: Route5Scale
+      value: 0
+    - id: Route6Scale
+      value: 0
+    - id: Route7Scale
+      value: 0
+    - id: Route8Scale
+      value: 0
+    - id: Route9Source
+      value: 0
+    - id: Route9Scale
+      value: 0
+    - id: Route9Destination
+      value: 0
+    - id: Route9Amount
+      value: 0
+    - id: Route10Source
+      value: 0
+    - id: Route10Scale
+      value: 0
+    - id: Route10Destination
+      value: 0
+    - id: Route10Amount
+      value: 0
+    - id: Route11Source
+      value: 0
+    - id: Route11Scale
+      value: 0
+    - id: Route11Destination
+      value: 0
+    - id: Route11Amount
+      value: 0
+    - id: Route12Source
+      value: 0
+    - id: Route12Scale
+      value: 0
+    - id: Route12Destination
+      value: 0
+    - id: Route12Amount
+      value: 0
+    - id: Route13Source
+      value: 0
+    - id: Route13Scale
+      value: 0
+    - id: Route13Destination
+      value: 0
+    - id: Route13Amount
+      value: 0
+    - id: Route14Source
+      value: 0
+    - id: Route14Scale
+      value: 0
+    - id: Route14Destination
+      value: 0
+    - id: Route14Amount
+      value: 0
+    - id: Route15Source
+      value: 0
+    - id: Route15Scale
+      value: 0
+    - id: Route15Destination
+      value: 0
+    - id: Route15Amount
+      value: 0
+    - id: Route16Source
+      value: 0
+    - id: Route16Scale
+      value: 0
+    - id: Route16Destination
+      value: 0
+    - id: Route16Amount
+      value: 0
+    - id: UnisonVoices
+      value: 1
+    - id: UnisonDetuneCents
+      value: 12
+    - id: UnisonSpread
+      value: 0.5
+    - id: UnisonPositionSpread
+      value: 0
+    - id: VoiceMode
+      value: 0
+    - id: GlideSeconds
+      value: 0
+    - id: BendRange
+      value: 2
+    - id: Tempo
+      value: 120
+    - id: ChorusRateHz
+      value: 0.8
+    - id: ChorusDepth
+      value: 0.5
+    - id: DelayOn
+      value: 0
+    - id: DelayTimeSeconds
+      value: 0.35
+    - id: DelayFeedback
+      value: 0.35
+    - id: DelayMix
+      value: 0.3
+    - id: ReverbDecaySeconds
+      value: 2
+    - id: ReverbDamping
+      value: 0.3
+    - id: EqOn
+      value: 0
+    - id: EqLowGainDb
+      value: 0
+    - id: EqMidHz
+      value: 1000
+    - id: EqMidGainDb
+      value: 0
+    - id: EqHighGainDb
+      value: 0
+    instrument: Wavetable
+    texts:
+    - id: Osc1Table
+      text: Hollow
+    - id: Osc2Table
+      text: Drawbars
+    - id: Macro1Name
+      text: Hollow
+    - id: Macro2Name
+      text: Drawbars
+    - id: Macro3Name
+      text: Bend
+    - id: Macro4Name
+      text: Brightness
+    - id: Macro5Name
+      text: Air
+    - id: Macro6Name
+      text: Ring
+    - id: Osc3Table
+      text: Basics
+    tags:
+    - Lead
+    - Calm
+    envelopes: []
+--- !u!82 &988265581
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 988265579}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!4 &988265582
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 988265579}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1103099118
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1103099119}
+  m_Layer: 0
+  m_Name: Block 1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1103099119
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1103099118}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.45, y: -0.05, z: 0}
+  m_LocalScale: {x: 0.18, y: 0.35, z: 0.18}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 585802180}
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1205240781
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1205240782}
+  m_Layer: 0
+  m_Name: Block 4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1205240782
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1205240781}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.45000005, y: -0.05, z: 0}
+  m_LocalScale: {x: 0.18, y: 0.35, z: 0.18}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 504778200}
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1370560356
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1370560358}
+  - component: {fileID: 1370560357}
+  m_Layer: 0
+  m_Name: Voices of Semi-modular, Wire And Water
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1370560357
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1370560356}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f209e24c815a34cd7a1b8823fedcbc64, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.VoicePlayer
+  channelName: voices
+  synth: {fileID: 238246918}
+  streamMode: 0
+--- !u!4 &1370560358
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1370560356}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1600128928
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1600128929}
+  - component: {fileID: 1600128930}
+  m_Layer: 0
+  m_Name: Overlay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1600128929
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1600128928}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1600128930
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1600128928}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 666e1639b317e4809a9f4b9ba15192bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.VirtualInstrument.Demos::Sonosthesia.VirtualInstrument.Demos.SoundOverlay
+  title: '1 One Mapping, Many Synths: one take of strikes and holds, one mapping, four instruments in turn'
+  status: {fileID: 130453722}
+  voiceChannel: voices
+  voices:
+  - {fileID: 809317517}
+  - {fileID: 2099883063}
+  - {fileID: 1370560357}
+  - {fileID: 213480976}
+  shared: []
+--- !u!1 &1606362679
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1606362680}
+  - component: {fileID: 1606362682}
+  - component: {fileID: 1606362681}
+  m_Layer: 0
+  m_Name: Camera
+  m_TagString: MainCamera
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1606362680
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1606362679}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.081858814, y: -0, z: -0, w: 0.99664396}
+  m_LocalPosition: {x: 0, y: 0.75, z: -2.6}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!81 &1606362681
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1606362679}
+  m_Enabled: 1
+--- !u!20 &1606362682
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1606362679}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0.08, g: 0.08, b: 0.1, a: 1}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.02
+  far clip plane: 1000
+  field of view: 40
+  orthographic: 0
+  orthographic size: 5
+  m_Depth: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!1 &1777206498
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1777206501}
+  - component: {fileID: 1777206500}
+  - component: {fileID: 1777206499}
+  m_Layer: 0
+  m_Name: Subtractive, Touch Lead
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1777206499
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1777206498}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b88ba6be63c0f44eb48a8f9ec790502, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.SubtractiveSynthGenerator
+  latencyFrames: 1056
+  inputPath: 1
+  directLatencyFrames: 384
+  directMarginFrames: 384
+  captureFrames: 0
+  captureBlocks: 0
+  captureDelays: 0
+  captureMargins: 0
+  recordEvents: 0
+  playOnEnable: 1
+  seed: 1
+  initialPatch:
+    name: Touch Lead
+    formatVersion: 1
+    entries:
+    - id: Osc2Level
+      value: 0.7
+    - id: Osc2DetuneCents
+      value: 7
+    - id: CutoffHz
+      value: 900
+    - id: Resonance
+      value: 0.4
+    - id: FilterEnvOctaves
+      value: 1.2
+    - id: FilterDecay
+      value: 0.5
+    - id: FilterSustain
+      value: 0.3
+    - id: AmpAttack
+      value: 0.01
+    - id: AmpSustain
+      value: 0.85
+    - id: AmpRelease
+      value: 0.35
+    - id: MasterGainDb
+      value: -21
+    - id: ReverbOn
+      value: 1
+    - id: ReverbMix
+      value: 0.2
+    - id: Mod1Source
+      value: 7
+    - id: Mod1Destination
+      value: 1
+    - id: Mod1Amount
+      value: 0.5
+    - id: Mod2Source
+      value: 8
+    - id: Mod2Destination
+      value: 7
+    - id: Mod2Amount
+      value: 0.25
+    - id: Mod3Source
+      value: 9
+    - id: Mod3Destination
+      value: 7
+    - id: Mod3Amount
+      value: 0.2
+    - id: Osc1Shape
+      value: 0
+    - id: Osc1Level
+      value: 1
+    - id: Osc2Shape
+      value: 0
+    - id: Osc2Semitones
+      value: 0
+    - id: PulseWidth
+      value: 0.5
+    - id: NoiseLevel
+      value: 0
+    - id: FilterType
+      value: 0
+    - id: FilterKeyTrack
+      value: 0
+    - id: AmpDecay
+      value: 0.2
+    - id: FilterAttack
+      value: 0.005
+    - id: FilterRelease
+      value: 0.2
+    - id: LfoRateHz
+      value: 5
+    - id: LfoToPitchSemitones
+      value: 0
+    - id: LfoToCutoffOctaves
+      value: 0
+    - id: GlideSeconds
+      value: 0
+    - id: ChorusOn
+      value: 0
+    - id: ChorusRateHz
+      value: 0.8
+    - id: ChorusDepth
+      value: 0.5
+    - id: ChorusMix
+      value: 0.5
+    - id: DelayOn
+      value: 0
+    - id: DelayTimeSeconds
+      value: 0.35
+    - id: DelayFeedback
+      value: 0.35
+    - id: DelayMix
+      value: 0.3
+    - id: ReverbDecaySeconds
+      value: 2
+    - id: ReverbDamping
+      value: 0.3
+    - id: Macro1
+      value: 0
+    - id: Macro2
+      value: 0
+    - id: Macro3
+      value: 0
+    - id: Macro4
+      value: 0
+    - id: Lfo2RateHz
+      value: 2
+    - id: Mod4Source
+      value: 0
+    - id: Mod4Destination
+      value: 0
+    - id: Mod4Amount
+      value: 0
+    - id: Mod5Source
+      value: 0
+    - id: Mod5Destination
+      value: 0
+    - id: Mod5Amount
+      value: 0
+    - id: Mod6Source
+      value: 0
+    - id: Mod6Destination
+      value: 0
+    - id: Mod6Amount
+      value: 0
+    - id: Mod7Source
+      value: 0
+    - id: Mod7Destination
+      value: 0
+    - id: Mod7Amount
+      value: 0
+    - id: Mod8Source
+      value: 0
+    - id: Mod8Destination
+      value: 0
+    - id: Mod8Amount
+      value: 0
+    - id: UnisonVoices
+      value: 1
+    - id: UnisonDetuneCents
+      value: 12
+    - id: UnisonSpread
+      value: 0.5
+    - id: Mod1Scale
+      value: 0
+    - id: Mod2Scale
+      value: 0
+    - id: Mod3Scale
+      value: 0
+    - id: Mod4Scale
+      value: 0
+    - id: Mod5Scale
+      value: 0
+    - id: Mod6Scale
+      value: 0
+    - id: Mod7Scale
+      value: 0
+    - id: Mod8Scale
+      value: 0
+    instrument: 
+    texts: []
+    tags: []
+    envelopes: []
+--- !u!82 &1777206500
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1777206498}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!4 &1777206501
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1777206498}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1780839449
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1780839450}
+  m_Layer: 0
+  m_Name: Block 2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1780839450
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1780839449}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.14999998, y: -0.05, z: 0}
+  m_LocalScale: {x: 0.18, y: 0.35, z: 0.18}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 421418013}
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1806621321
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1806621322}
+  - component: {fileID: 1806621323}
+  m_Layer: 0
+  m_Name: Channel Hub
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1806621322
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1806621321}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 935248390}
+  - {fileID: 720041586}
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1806621323
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1806621321}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 97735e3f57188b94d9a8d3a01a218cb4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Channels.Runtime::Sonosthesia.Channels.ControlChannelHub
+  channels:
+  - name: gestures
+    schema: gesture
+    addedFields: 
+    initialStrands: 8
+    maximumStrands: 8
+    whenFull: 1
+    rankingField: 
+    tail: 0
+  - name: voices
+    schema: soundVoice
+    addedFields: 
+    initialStrands: 8
+    maximumStrands: 8
+    whenFull: 1
+    rankingField: 
+    tail: 0
+  clock: 0
+  sceneDefault: 1
+--- !u!1 &2099883062
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2099883064}
+  - component: {fileID: 2099883063}
+  m_Layer: 0
+  m_Name: Voices of Wavetable, Hollow Lead
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2099883063
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2099883062}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f209e24c815a34cd7a1b8823fedcbc64, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.VoicePlayer
+  channelName: voices
+  synth: {fileID: 988265580}
+  streamMode: 0
+--- !u!4 &2099883064
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2099883062}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 748016575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1660057539 &9223372036854775807
+SceneRoots:
+  m_ObjectHideFlags: 0
+  m_Roots:
+  - {fileID: 748016575}

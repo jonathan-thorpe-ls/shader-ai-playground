@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using UnityEditor;
@@ -249,7 +250,7 @@ namespace Sonosthesia.Instrument.Tests
             Assert.That(bytes, Is.EqualTo(0));
         }
 
-        private sealed class NullTarget : IGestureVoiceTarget
+        private sealed class NullTarget : IVoiceTarget
         {
             private int _next;
             public bool IsReady => true;

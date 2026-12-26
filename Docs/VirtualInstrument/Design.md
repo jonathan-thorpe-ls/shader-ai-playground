@@ -20,6 +20,9 @@ Written on 2026-12-19 from the owner's brief
 was built and finished on 2026-12-20: what it built is in §2, §6 and
 §13, its decisions in §11.4. [Phase 3: Shaping Layouts](Done/Phase3-ShapingLayouts.md)
 was finished on 2026-12-26: §13.8 to §13.15, its decisions in §11.5.
+[Phase 4: Sound As Channels](Done/Phase4-SoundAsChannels.md) was finished
+the same day: §14 has its half in the sound engine, §15 the channels, the
+players, the mapping and what they cost, §11.6 its decisions.
 
 ## Contents
 
@@ -36,6 +39,8 @@ was finished on 2026-12-26: §13.8 to §13.15, its decisions in §11.5.
 11. [Decisions and their reasons](#11-decisions-and-their-reasons)
 12. [Risks and open questions](#12-risks-and-open-questions)
 13. [Pitched layouts](#13-pitched-layouts)
+14. [Sound as channels](#14-sound-as-channels)
+15. [Sound channels](#15-sound-channels)
 
 ## 1. Purpose and principles
 
@@ -66,7 +71,7 @@ One package, `com.sonosthesia.instrument` (2.0.0). Its assemblies:
 
 | Assembly | Folder | Holds | Refers to |
 | --- | --- | --- | --- |
-| `Sonosthesia.Instrument` | `Runtime` | Gestures (Phase 1): the schema, the mapping, the gesture map, the response, the consumer, takes, the harness | The channels core, the interaction package, the sound engine |
+| `Sonosthesia.Instrument` | `Runtime` | Gestures (Phase 1): the schema, the mapping, the gesture map, the response, the consumer, takes, the harness; since Phase 4 the two default sound mappings of a gesture (§15.4) | The channels core, the interaction package, the sound engine, the bridge `com.sonosthesia.sound.channels` |
 | `Sonosthesia.Instrument.Editor` | `Editor` | The Inspector of a mapping (§6) | The above |
 | `Sonosthesia.Instrument.Pitch` | `Runtime/Pitch` | Plain C#, no engine: notations, tunings, scales, pitch sets, the readers, the melakarta (§13) | Nothing |
 | `Sonosthesia.Instrument.Layout` | `Runtime/Layout` | The library's assets, the arrangements, the solver, the layout and its elements, the five templates, the ten presets and the preset asset (§13) | The pitch assembly, the channels core, the interaction package |
@@ -89,10 +94,20 @@ flowchart TB
     I --> C
     I --> CI
     I --> S
+    I --> B[com.sonosthesia.sound.channels]
+    B --> C
+    B --> S
     CI --> C
     SC[Scenes of the section] --> I
     SC --> CI
 ```
+
+`com.sonosthesia.sound.channels` (2.0.0) is this section's second package,
+since Phase 4: the bridge between the channels core and the sound engine,
+which refer to nothing of it (§15). Its assemblies are
+`Sonosthesia.Sound.Channels`, `Sonosthesia.Sound.Channels.Editor` (the
+Inspectors, §15.6) and its tests; in `Mappings` it has a default mapping.
+It knows nothing of gestures, MIDI or layouts.
 
 The interaction package holds the collision and touch sources, the
 contact profile and the registry of endpoints. The gesture map needs
@@ -118,8 +133,8 @@ refers to this package.
 | `.../Runtime/Takes` | Takes, their recorder, their player and their builder (§10) |
 | `.../Runtime/Measure` | The offline render and its measures, the harness (§10) and the target that records, in an assembly of their own, `Sonosthesia.Instrument.Measure`, which only tests refer to: a player does not carry them |
 | `.../PitchLibrary` | The library's data (§13): `Tunings/*.scl`, `Scales/*.scale`, `PitchLibrary.asset` and, in `Presets`, the ten presets. Not `Library`, which `Unity/.gitignore` ignores at any depth |
-| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings, materials and, in `Phase1/Takes`, the take scene 4 plays (recorded from scene 1 by its test); `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the hold bench, the striker dropper, the mapping comparison, the flash, the overlay and `IDemoStatus`, through which a scene's script gives the overlay its lines, the scene's bounce threshold; for Phase 2, `LayoutPlayer`, `LayoutDropper` and `LayoutSwitcher`; for Phase 3, `LayoutShaper`). It refers to the Input System, for the mouse and keys of the scenes |
-| `Unity/Assets/Editor/VirtualInstrument` | `Sonosthesia.VirtualInstrument.Demos.Editor`: the folder constants and helpers (`VirtualInstrumentDemoUtility`), the responses of the four patches (`VirtualInstrumentPhase1Patches`) and the builders (`VirtualInstrumentPhase1Builder`, `VirtualInstrumentPhase2Builder`, `VirtualInstrumentPhase3Builder`), which hold the names and numbers the tests read |
+| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings, materials and, in `Phase1/Takes`, the take scene 4 plays (recorded from scene 1 by its test); `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the hold bench, the striker dropper, the mapping comparison, the flash, the overlay and `IDemoStatus`, through which a scene's script gives the overlay its lines, the scene's bounce threshold; for Phase 2, `LayoutPlayer`, `LayoutDropper` and `LayoutSwitcher`; for Phase 3, `LayoutShaper`; for Phase 4, the pads and `PadPlayer`, `Drone`, `TugOfWar`, `InstrumentRound`, `ChannelKeys` and `SoundOverlay`). It refers to the Input System, for the mouse and keys of the scenes |
+| `Unity/Assets/Editor/VirtualInstrument` | `Sonosthesia.VirtualInstrument.Demos.Editor`: the folder constants and helpers (`VirtualInstrumentDemoUtility`), the responses of the four patches (`VirtualInstrumentPhase1Patches`) and the builders (`VirtualInstrumentPhase1Builder`, `VirtualInstrumentPhase2Builder`, `VirtualInstrumentPhase3Builder`, `VirtualInstrumentPhase4Builder`) and the writer of the default sound mappings (`VirtualInstrumentSoundMappings`), which hold the names and numbers the tests read |
 | `Unity/Assets/Tests/VirtualInstrument` | `Sonosthesia.VirtualInstrument.SceneTests`: the patches' tests and the scenes' |
 
 This is a dependency between areas. The owner decided it on
@@ -731,6 +746,25 @@ logged in the plan's §9, and is not confirmed ([Backlog](Backlog.md) §2).
 | What Unity's Move tool does to an object | It moves the arrangement, where a parameter follows from it | The owner pulled one string and expected the arc to move (Checkpoint 3a) |
 | How a layout keeps a spline | As a copy of its segments | The solver, the presets and a player then need no Splines package (§13.14) |
 | Following a spline, and undo | Not recorded | The spline's own undo brings the layout back; a step of its own would be undone and at once made again |
+
+### 11.6 Taken in Phase 4
+
+The owner decided on 2026-12-25 that every synth has a voice channel and a shared
+one, with common words and signed macros (*Synth control rules* in
+[Unity/AGENTS.md](../../Unity/AGENTS.md)). The owner confirmed the plan's
+sixteen defaults on 2026-12-26, after the close, among them a word found by its
+macro's name, the plain sum and the older path that stays.
+
+| Question | Decision | Reason |
+| --- | --- | --- |
+| The instruments drawn as graphs | Not on the channels (the owner, 2026-12-26) | Each graph is an instrument of its own. How it would declare the fields of its channels, and tell those of one voice from those all voices share, needs work first |
+| Where the bridge is | A package of its own, `com.sonosthesia.sound.channels` | Neither the channels nor the sound engine knows the other, and gestures are only one of the things that can play a synth |
+| How a word finds what it moves | By the macro's name in the patch, in any slot | The slots of old patches could not move: the moods of three scenes choose macros by number |
+| How pulls combine | A sum around the rest, clamped once in the engine | Equal and opposite pulls cancel, and the sum is back at 0 to the bit when all have let go |
+| A field a synth has nothing for | A *lack*: listed with the reason, and no problem | One mapping plays every instrument, so most of them lack something |
+| Two mappings for one voice channel | A channel each and a *Channel Merge* | One operation writes a channel, by Control Channels' rule |
+| A voice begun before the synth has audio | It waits | A drone that begins in a scene's first frame was lost |
+| The older path | `GestureVoices` and `GestureResponse` stay | The synth gets the same events from both (§15.5). Whether the older scenes move is the owner's decision ([Backlog](Backlog.md) §1) |
 
 ## 12. Risks and open questions
 
@@ -1450,3 +1484,213 @@ nothing changed (0.87 then), 0.35 ms for a solve (0.27), 5.4 ms and
 182). A change allocates 129 KB at least (123). Packed on curves it
 allocates up to 428 KB, most of it in the pass: it matters to a layout
 reshaped in every frame in VR ([Backlog](Backlog.md) §5).
+
+## 14. Sound as channels
+
+[Phase 4](Done/Phase4-SoundAsChannels.md) gave every synthesizer a voice
+channel and a shared channel. Its first half is in the sound engine: a
+rest value under every shared parameter with contributions that
+are added to it, macros from −1 to 1, an amount of each macro for one note,
+and seven words that mean the same on 64 factory patches. How it works is in
+Sound's [Design](../Sound/Design.md#222-rest-contributions-and-words-virtual-instrument-phase-4)
+§2.22. The channels, the bridge package and the mapping are in §15. This
+section's four patches have words too, since the owner asked for it on
+2026-12-26; at rest they render as before, to the bit. Breath has four of them
+(brightness, motion, air and ring, and keeps Howl, Hollow and Depth beside
+them): `body` and `grit` were tried and left out, because its band-pass filter
+lets no low end through and nothing in it distorts.
+
+What the spikes said:
+
+| # | Question | Answer (2026-12-26) |
+| --- | --- | --- |
+| S1 | What do macros per voice cost? | A note with none costs what it did, and the golden renders are the same. All eight moving on every note: 2 to 10 % on a patch that plays chords, up to 27 % of a small cost on one of a single voice, what the macros open included |
+| S2 | Do the patches stay healthy at −1? | 255 of 256 macros as they were; one was too loud and was changed. 72 of the words do nothing that counts below 0 |
+| S3 | Forty contributions a frame, beside eight notes that stream everything? | Yes: 216 events a frame, none refused, dropped or late |
+| S4 | Can measures tell the seven words apart? | With six new descriptors, yes, with the exceptions listed in Sound's Design §2.22 |
+| S5 | Does a frame's step end with every map and player run? | Yes: a touch, two maps, a merge and both players run in the hub's one step, in whatever order the components are made (§15.5) |
+
+## 15. Sound channels
+
+Two control channels stand in front of every synthesizer: one whose streams
+are its voices, one whose streams pull together on what all voices share.
+Built on 2026-12-26 (Phase 4, stages D to F). How to set them up is in the
+[tutorial](Tutorials/PlayASynthFromAChannel.md).
+
+```mermaid
+flowchart LR
+    T[gesture, note<br/>or any channel] --> M1[Sound map] --> V[voice channel<br/>soundVoice]
+    T --> M2[Sound map] --> S[shared channel<br/>soundShared]
+    V --> VP[Voice player] -- "notes, values of one voice" --> H[any instrument]
+    S --> SP[Shared player] -- "contributions around the rest" --> H
+    S --> SP2[Shared player] --> E[effect chain or bus]
+```
+
+### 15.1 The two schemas
+
+`soundVoice` (`SoundVoiceSchema`), one stream for a voice:
+
+| Field | When | Unit; neutral |
+| --- | --- | --- |
+| `pitch` | At the begin | Note number; 60 |
+| `velocity` | At the begin | 0 to 1; 0.7 |
+| `attackTime` | At the begin | Octaves of time; 0 |
+| `bend` | Changes | Semitones; 0 |
+| `level`, `pan` | Change | −1 to 1; 0 |
+| `decayTime` | Changes | Octaves of time; 0 |
+| `brightness`, `grit`, `motion`, `air`, `body`, `ring` | Change | −1 to 1; 0 |
+| `releaseTime` | At the end | Octaves of time; 0 |
+
+`soundShared` (`SoundSharedSchema`), one stream for a contributor, every field
+changing and 0 at rest: `level` in decibels, `bend` in semitones, and the seven
+words, `space` among them, from −1 to 1.
+
+A hub row may **add fields**. On a voice channel the name of an added field is
+a destination of the instrument (`Osc1Position`, `Env2Attack:fixed`,
+`B1Cell2`), in its own unit; on a shared channel it is a parameter's
+identifier, with the dot after a slot written `_` (`O2_Decay`). A name that
+the instrument does not have is a *problem*; so is a parameter that is a
+switch or a choice, which nothing can pull. A common field that the
+instrument, or its patch of now, has nothing for is a *lack*: it is listed
+with the reason and does nothing.
+
+### 15.2 What a host offers
+
+`ISoundTarget`, one per kind of host, answers one question for each channel:
+what does this field move here, and by how much. The players know no
+instrument by name.
+
+| Host | Its words on one voice | Its words for all voices |
+| --- | --- | --- |
+| Wavetable, semi-modular | The patch's macros of those names, for that voice | The same macros, for all |
+| Subtractive | `brightness` (cutoff), `air` (noise), `ring` (release and resonance) | The same, and `motion`, and `space` when the patch has its reverb, delay or chorus on |
+| Resonator | None: a strike has a velocity. `Pressure`, `Speed` and `Position` as added fields make it a contact | `brightness`, `grit`, `body`, `ring`, `space` |
+| `SoundEffects`, `SoundBus` | No voices | What the modules in the chain do: `brightness` and `body` of an equaliser, `motion`, `ring`, `space` |
+
+A pan moves the three channels of the semi-modular instrument together.
+Names are looked up again when the patch, a module or an effect's switch
+changes, and only then.
+
+### 15.3 The players
+
+**Voice player** (`VoicePlayer`): a stream is a voice, with the life of §8.
+What is different from the gesture voices:
+
+- A common field that is at 0 and never moved sends nothing, so that a voice
+  that asks for nothing costs what a plain note does. An added field is sent
+  from the start.
+- When the patch changes under a voice that sounds, the voice lets go of what
+  its fields moved on the old one and takes it up on the new one.
+- A stream that is held already when the player starts to listen, or before the
+  synth has its audio, begins its voice as soon as it can. One that has ended by
+  then is not played. A drone that begins in a scene's first frame needs this.
+
+**Shared player** (`SharedPlayer`): each step it adds up its streams, each
+times its fade (in over 0.05 s, out over 0.5 s, straight lines), and streams
+the sums to one host as contributions ([Sound's Design](../Sound/Design.md)
+§2.22). It holds no sum back: twenty hands may pull a parameter far past its
+range, the engine clamps what sounds, and it is back in the range in the step in
+which they let go. With no stream left the host is at rest to the bit. One
+player drives a host; a second says so and waits, because two would each write
+a sum and the last would win. Several channels for one host go through a
+*Channel Merge* first.
+
+### 15.4 The mapping
+
+A **sound mapping** (`SoundMapping`) is an asset of rows between two schemas:
+an input field, its range and its neutral value, an output field, the amount at
+each end, and a curve if one is wanted. At neutral a row adds nothing. Rows
+on one output add up, around the output's neutral value. **Sound map**
+(`SoundMap`) runs one between two channels; two of them on one channel make a
+touch play a voice and move the room.
+
+- **Nothing is copied by name but the pitch.** A gesture's `brightness` goes
+  from 0 to 1 around 0.5 and a voice's from −1 to 1 around 0, so a copy by
+  name would be wrong without a word said.
+- Where the input's pitch changes, as a `note`'s may, its movement since the
+  begin is added to `bend`. A shared channel takes no pitch: one note's
+  glide does not bend them all.
+- A row from a field that changes to one that is fixed at the begin is reported,
+  as is one from a field known at the end to anything but the end.
+
+Three mappings ship. Each is written by code and saved as an asset beside it, and
+a test holds the two together:
+
+| Asset | From, to |
+| --- | --- |
+| `com.sonosthesia.sound.channels/Mappings/Note To Voice` | `note` to `soundVoice`: velocity and bend as they are, pressure to level and brightness, slide to motion, a fast release to a shorter one |
+| `com.sonosthesia.instrument/Mappings/Gesture To Voice` | `gesture` to `soundVoice`: energy to velocity, hardness to attack and grit, brightness, pressure to level and body, motion to motion and air, twist to bend, damping to decay and ring, x to pan, lift to release |
+| `com.sonosthesia.instrument/Mappings/Gesture To Shared` | `gesture` to `soundShared`: pressure to space, y to brightness, twist to motion |
+
+The owner heard them in the four scenes of Phase 4 and passed them as they
+are (Checkpoint 4b, 2026-12-26), with the fades of §15.3.
+
+**One operation writes a channel** (a rule of Control Channels). Two maps cannot
+write one voice channel: each writes its own, and a *Channel Merge* joins them.
+The scene `4 Keys And Strikes` is made so.
+
+### 15.5 What was checked
+
+- **Nothing is lost against the old path** (D15). The response of each of
+  Phase 1's four patches was turned into a sound mapping whose rows name voice
+  destinations, and one take of 24 overlapping gestures, killed and
+  released, played through both. The synth gets the same events, at the same
+  times and with the same values within 0.00002, on all four
+  (`SoundPathComparisonTests`). `GestureVoices` and `GestureResponse` stay as
+  they are.
+- **No frame is added.** A touch is a note, and has moved the bus's reverb, in the
+  step it is written in, with the players made before the maps.
+- Every field, on every host, each way: something moves, no patch holds it,
+  and the host is at rest again to the bit. A hundred streams, in any order.
+- Nothing is allocated per step, by either player or by the map.
+
+### 15.6 The Inspectors
+
+In `Sonosthesia.Sound.Channels.Editor`, all built in UI Toolkit.
+
+- **The two players** list every field of their channel with what it moves on the
+  patch of now and its present value: of the newest stream on a voice channel; on
+  a shared one, the patch's value and what sounds (`25 % → 81 %`). A field that
+  moves nothing is dimmed and gives the reason. The list is made from the same
+  `ISoundTarget` as the player itself, so it cannot say anything else than what
+  happens.
+- **Add a Field of This Instrument…** adds a destination or a parameter to the
+  channel's row in the hub, with undo. On a voice channel the menu asks when the
+  value is known: while the voice sounds, at its begin or at its end.
+- **A sound mapping** lists the rows that cannot run and the fields that a row can
+  name. It checks a row as the map does. A field that no common schema has is not
+  an error there, since the hub's row may add it.
+
+A common field is matched letter by letter: `Brightness` is a parameter of the
+resonator, `brightness` the word.
+
+### 15.7 What was measured
+
+On the Mac (Apple M3 Pro), in the Editor, without a budget (M13). Voices went to a
+target that only counts, so the engine's own cost is not in these figures.
+Microseconds a frame, and in brackets a stream (`SoundChannelCostTests`):
+
+| Gestures | The channels | Voice map, 13 rows | Voice player | Shared map, 3 rows | Shared player |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0.8 | 1.6 (1.61) | 0.4 (0.44) | 0.6 (0.60) | 0.4 (0.41) |
+| 8 | 3.9 | 11.8 (1.48) | 3.3 (0.41) | 4.3 (0.53) | 2.1 (0.26) |
+| 32 | 14.4 | 46.8 (1.46) | 12.4 (0.39) | 16.5 (0.51) | 9.9 (0.31) |
+| 64 | 29.3 | 92.7 (1.45) | 23.9 (0.37) | 32.8 (0.51) | 14.7 (0.23) |
+
+A gesture that plays a voice and moves the room costs 2.7 µs a frame beside its
+channels; 32 of them 0.09 ms. The older path (§10), measured in the same run, spends
+1.72 µs on the gesture map and 0.26 on its consumer. A contact played through
+sound channels has the gesture map too, so it costs about twice what it did:
+4.4 µs and not 2.0, or 3.6 when it moves no room. The whole path allocates nothing.
+
+**The delay** (spike S1 again, a strike every 0.5 s, live): 9 to 25 ms from the
+collision to its note, 16.8 on average, against 10 to 24 and 17.4 for the older path
+in the same run. The first strike of the new path is left out: it came while the
+audio engine was starting, and took 42 ms. Every note is sent in the frame of its
+strike, with the player made before the map. The spacing of the notes follows the
+strikes within 80 samples (1.7 ms). The two paths cannot be told apart by their
+delay.
+
+**A note with macros of its own** (S1 of §14, measured again): all eight moving on
+every note costs 2 to 10 % more on most patches, and about a quarter more on the two
+cheapest.

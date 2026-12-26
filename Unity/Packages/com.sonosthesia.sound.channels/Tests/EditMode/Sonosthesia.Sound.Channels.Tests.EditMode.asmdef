@@ -1,0 +1,30 @@
+{
+    "name": "Sonosthesia.Sound.Channels.Tests.EditMode",
+    "rootNamespace": "Sonosthesia.Sound.Channels.Tests",
+    "references": [
+        "Sonosthesia.Testing",
+        "Sonosthesia.Sound.Channels",
+        "Sonosthesia.Sound.Channels.Editor",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Tests.EditMode",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

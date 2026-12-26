@@ -119,6 +119,30 @@
             "value": 0.3
         },
         {
+            "id": "Route7Source",
+            "value": 16.0
+        },
+        {
+            "id": "Route7Destination",
+            "value": 59.0
+        },
+        {
+            "id": "Route7Amount",
+            "value": 0.2
+        },
+        {
+            "id": "Route8Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 14.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.3
+        },
+        {
             "id": "DelayOn",
             "value": 1
         },
@@ -159,15 +183,19 @@
         },
         {
             "id": "Macro2Name",
-            "text": "Feedback"
+            "text": "Ring"
         },
         {
             "id": "Macro3Name",
-            "text": "Colour"
+            "text": "Brightness"
         },
         {
             "id": "Macro4Name",
             "text": "Echo"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Body"
         }
     ],
     "tags": [

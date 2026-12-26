@@ -173,6 +173,46 @@
         {
             "id": "AmpLevel",
             "value": 0.34
+        },
+        {
+            "id": "Route8Source",
+            "value": 19
+        },
+        {
+            "id": "Route8Destination",
+            "value": 22
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.16
+        },
+        {
+            "id": "Route9Source",
+            "value": 8
+        },
+        {
+            "id": "Route9Scale",
+            "value": 20
+        },
+        {
+            "id": "Route9Destination",
+            "value": 22
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route10Source",
+            "value": 21
+        },
+        {
+            "id": "Route10Destination",
+            "value": 59
+        },
+        {
+            "id": "Route10Amount",
+            "value": 0.3
         }
     ],
     "instrument": "Wavetable",
@@ -187,7 +227,7 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Wind"
+            "text": "Air"
         },
         {
             "id": "Macro2Name",
@@ -200,6 +240,18 @@
         {
             "id": "Macro4Name",
             "text": "Depth"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Brightness"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Motion"
+        },
+        {
+            "id": "Macro7Name",
+            "text": "Ring"
         }
     ],
     "tags": [

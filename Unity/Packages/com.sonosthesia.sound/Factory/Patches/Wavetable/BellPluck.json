@@ -181,6 +181,30 @@
         {
             "id": "Route8Amount",
             "value": 0.35
+        },
+        {
+            "id": "Route9Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 58.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.15
+        },
+        {
+            "id": "Route10Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route10Destination",
+            "value": 59.0
+        },
+        {
+            "id": "Route10Amount",
+            "value": 0.15
         }
     ],
     "instrument": "Wavetable",
@@ -195,7 +219,7 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Hardness"
+            "text": "Brightness"
         },
         {
             "id": "Macro2Name",
@@ -207,6 +231,10 @@
         },
         {
             "id": "Macro4Name",
+            "text": "Clang"
+        },
+        {
+            "id": "Macro5Name",
             "text": "Ring"
         }
     ],

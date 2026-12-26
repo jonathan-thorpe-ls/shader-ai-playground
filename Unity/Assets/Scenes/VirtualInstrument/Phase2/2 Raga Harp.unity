@@ -202,6 +202,38 @@ MonoBehaviour:
       facingIn: 1
     free:
       slots: []
+    curve:
+      start: {x: -0.5, y: 0, z: 0}
+      end: {x: 0.5, y: 0, z: 0}
+      startHandle: {x: 0.25, y: 0, z: 0.25}
+      endHandle: {x: -0.25, y: 0, z: 0.25}
+      segments: []
+      closed: 0
+      spacing: 0
+      turn: 0
+      roll: 0
+    twoCurves:
+      a:
+        start: {x: -0.4, y: 0, z: -0.12}
+        end: {x: 0.4, y: 0, z: -0.12}
+        startHandle: {x: 0.2, y: 0, z: 0}
+        endHandle: {x: -0.2, y: 0, z: 0}
+        segments: []
+        closed: 0
+      b:
+        start: {x: -0.4, y: 0, z: 0.2}
+        end: {x: 0.4, y: 0, z: 0.08}
+        startHandle: {x: 0.2, y: 0, z: 0}
+        endHandle: {x: -0.2, y: 0, z: 0}
+        segments: []
+        closed: 0
+      spacing: 0
+      longAxis: 2
+      marginA: 0
+      marginB: 0
+      width: 0
+      fillGap: 0.1
+      roll: 0
     order:
       mode: 0
       generator: 7
@@ -2936,13 +2968,13 @@ MonoBehaviour:
   inputPath: 1
   directLatencyFrames: 384
   directMarginFrames: 384
-  playOnEnable: 1
-  seed: 1
   captureFrames: 0
   captureBlocks: 0
   captureDelays: 0
   captureMargins: 0
   recordEvents: 0
+  playOnEnable: 1
+  seed: 1
   tables: {fileID: 11400000, guid: 2e93373d53ac83d4ca388d7cd2919414, type: 2}
   initialPatch:
     name: Plucked String
@@ -3030,6 +3062,34 @@ MonoBehaviour:
       value: -0.3
     - id: MasterGainDb
       value: -6
+    - id: Route8Source
+      value: 19
+    - id: Route8Destination
+      value: 58
+    - id: Route8Amount
+      value: 0.25
+    - id: Route9Source
+      value: 20
+    - id: Route9Destination
+      value: 16
+    - id: Route9Amount
+      value: 0.8
+    - id: Route10Source
+      value: 21
+    - id: Route10Destination
+      value: 19
+    - id: Route10Amount
+      value: 0.2
+    - id: Route11Source
+      value: 8
+    - id: Route11Scale
+      value: 22
+    - id: Route11Destination
+      value: 32
+    - id: Route11Amount
+      value: 0.5
+    - id: Modulator1Rate
+      value: 5
     instrument: Wavetable
     texts:
     - id: Osc1Table
@@ -3037,16 +3097,25 @@ MonoBehaviour:
     - id: Osc2Table
       text: Drawbars
     - id: Macro1Name
-      text: Tone
+      text: Brightness
     - id: Macro2Name
-      text: Body
+      text: Layer
     - id: Macro3Name
-      text: Decay
+      text: Drawbars
     - id: Macro4Name
-      text: Echo
+      text: Muffle
+    - id: Macro5Name
+      text: Ring
+    - id: Macro6Name
+      text: Air
+    - id: Macro7Name
+      text: Grit
+    - id: Macro8Name
+      text: Motion
     tags:
     - Pluck
     - Calm
+    envelopes: []
 --- !u!82 &1018254379
 AudioSource:
   m_ObjectHideFlags: 0
@@ -3777,6 +3846,38 @@ MonoBehaviour:
       facingIn: 1
     free:
       slots: []
+    curve:
+      start: {x: -0.5, y: 0, z: 0}
+      end: {x: 0.5, y: 0, z: 0}
+      startHandle: {x: 0.25, y: 0, z: 0.25}
+      endHandle: {x: -0.25, y: 0, z: 0.25}
+      segments: []
+      closed: 0
+      spacing: 0
+      turn: 0
+      roll: 0
+    twoCurves:
+      a:
+        start: {x: -0.4, y: 0, z: -0.12}
+        end: {x: 0.4, y: 0, z: -0.12}
+        startHandle: {x: 0.2, y: 0, z: 0}
+        endHandle: {x: -0.2, y: 0, z: 0}
+        segments: []
+        closed: 0
+      b:
+        start: {x: -0.4, y: 0, z: 0.2}
+        end: {x: 0.4, y: 0, z: 0.08}
+        startHandle: {x: 0.2, y: 0, z: 0}
+        endHandle: {x: -0.2, y: 0, z: 0}
+        segments: []
+        closed: 0
+      spacing: 0
+      longAxis: 2
+      marginA: 0
+      marginB: 0
+      width: 0
+      fillGap: 0.1
+      roll: 0
     order:
       mode: 0
       generator: 7

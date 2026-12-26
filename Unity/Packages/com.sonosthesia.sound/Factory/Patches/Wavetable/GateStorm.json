@@ -231,7 +231,7 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Gate"
+            "text": "Motion"
         },
         {
             "id": "Macro2Name",
@@ -243,7 +243,7 @@
         },
         {
             "id": "Macro4Name",
-            "text": "Noise"
+            "text": "Brightness"
         }
     ],
     "tags": [

@@ -451,6 +451,7 @@ namespace Sonosthesia.Sound.Engine
         /// </summary>
         internal bool SetOffset(int id, int destination, float value, int updates)
         {
+            if (VoiceMacros.TryMacro(destination, out int macro)) return macro < SubtractiveParameters.Macros && _note.SetMacro(id, macro, value, updates);
             int k = destination - 1;
             if (k < 0 || k >= OffsetCount) return false;
             OffsetLimits((ModDestination)destination, out float min, out float max);
@@ -571,13 +572,21 @@ namespace Sonosthesia.Sound.Engine
                 case ModSource.NoteX: return noteX;
                 case ModSource.NoteY: return noteY;
                 case ModSource.ModWheel: return values[(int)SubtractiveParam.ModWheel];
-                case ModSource.Macro1: return values[(int)SubtractiveParam.Macro1];
-                case ModSource.Macro2: return values[(int)SubtractiveParam.Macro2];
-                case ModSource.Macro3: return values[(int)SubtractiveParam.Macro3];
-                case ModSource.Macro4: return values[(int)SubtractiveParam.Macro4];
+                case ModSource.Macro1:
+                case ModSource.Macro2:
+                case ModSource.Macro3:
+                case ModSource.Macro4:
+                {
+                    int m = source - ModSource.Macro1;
+                    return _note.macros.Of(m, values[(int)SubtractiveParam.Macro1 + m]);
+                }
                 default: return 0f;
             }
         }
+
+        /// <summary>A source as a slot's scale: a macro below 0 closes the slot (Virtual Instrument phase 4, D7).</summary>
+        static float AsScale(ModSource source, float value) =>
+            source >= ModSource.Macro1 && source <= ModSource.Macro4 ? VoiceMacros.AsScale(value) : value;
 
         static float Clamped(SubtractiveParam p, float value) => SubtractiveParameters.Spec(p).Clamp(value);
 
@@ -634,7 +643,7 @@ namespace Sonosthesia.Sound.Engine
                     if (source == ModSource.None || !IsFactor(destination)) continue;
                     float m = values[p + 2] * SourceValue(source, values, basePitch, ampEnvelope, filterEnvelope, lfo, _lfo2Last, noteX, noteY);
                     var scale = (ModSource)(int)values[(int)SubtractiveParam.Mod1Scale + k];
-                    if (scale != ModSource.None) m *= SourceValue(scale, values, basePitch, ampEnvelope, filterEnvelope, lfo, _lfo2Last, noteX, noteY);
+                    if (scale != ModSource.None) m *= AsScale(scale, SourceValue(scale, values, basePitch, ampEnvelope, filterEnvelope, lfo, _lfo2Last, noteX, noteY));
                     _factor[(int)destination - 1 - FirstFactorOffset] += m * SubtractiveParameters.DestinationScale(destination, out _);
                 }
             }
@@ -675,6 +684,7 @@ namespace Sonosthesia.Sound.Engine
             // sound phase 6 before anything reads them, since the stage factors are worked out before
             // the envelopes advance. One that moved at this update ramps its destination across the
             // block as a slot does (M16).
+            _note.macros.Advance();
             bool offsets = _offsetsOn;
             bool offsetPitch = false, offsetWidth = false, offsetCutoff = false;
             if (offsets)
@@ -724,7 +734,7 @@ namespace Sonosthesia.Sound.Engine
                 float m = values[p + 2] * SourceValue(source, values, basePitch, ampEnvelope, filterEnvelope, lfo, lfo2, noteX, noteY);
                 // The scale source multiplies the contribution (phase 3, M16); None leaves it as it was.
                 var scale = (ModSource)(int)values[(int)SubtractiveParam.Mod1Scale + k];
-                if (scale != ModSource.None) m *= SourceValue(scale, values, basePitch, ampEnvelope, filterEnvelope, lfo, lfo2, noteX, noteY);
+                if (scale != ModSource.None) m *= AsScale(scale, SourceValue(scale, values, basePitch, ampEnvelope, filterEnvelope, lfo, lfo2, noteX, noteY));
                 mod.Add(destination, m);
                 modulated = true;
                 pitchRouted |= destination == ModDestination.Pitch || destination == ModDestination.Osc2Pitch;

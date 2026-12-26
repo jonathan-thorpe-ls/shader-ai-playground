@@ -151,6 +151,18 @@
             "value": 0.7
         },
         {
+            "id": "Route7Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route7Destination",
+            "value": 14.0
+        },
+        {
+            "id": "Route7Amount",
+            "value": 0.35
+        },
+        {
             "id": "MasterGainDb",
             "value": -12
         }
@@ -167,7 +179,7 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Ring"
+            "text": "Clang"
         },
         {
             "id": "Macro2Name",
@@ -175,11 +187,15 @@
         },
         {
             "id": "Macro3Name",
-            "text": "Cutoff"
+            "text": "Brightness"
         },
         {
             "id": "Macro4Name",
-            "text": "Crush"
+            "text": "Grit"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Body"
         }
     ],
     "tags": [

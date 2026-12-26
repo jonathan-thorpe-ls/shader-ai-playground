@@ -60,9 +60,23 @@ namespace Sonosthesia.Sound.Engine
         public long limitedFrames;
         public long nonFinite;
 
+        // For the common words of the macros (Virtual Instrument phase 4, S4).
+        /// <summary>Noise over the whole while a note is held, dB: what fills the spectrum between its peaks, from 250 Hz up.</summary>
+        public double noiseDb;
+        /// <summary>The standard deviation of the level of the 50 ms frames while a note is held, in dB, a steady rise or fall taken out.</summary>
+        public double swayDb;
+        /// <summary>The energy below 250 Hz over the energy above it while a note is held, dB. It still tells apart what <see cref="lowShare"/> calls 1.</summary>
+        public double lowDb;
+        /// <summary>From the loudest moment of the last note to 20 dB under it; -1 if it is not reached before the render ends.</summary>
+        public double decayMs;
+        /// <summary>How far the most prominent third of an octave from 600 Hz up stands over what is on both sides of it, dB; 0 for none.</summary>
+        public double resonanceDb;
+        /// <summary>The level of the two seconds after the last note's end against the held level, dB.</summary>
+        public double tailDb;
+
         public override string ToString() => string.Format(CultureInfo.InvariantCulture,
-            "peak {0:F1} dB, rms {1:F1} dB, centroid {2:F0} Hz, motion {3:F3} oct, roughness {4:F4}, attack {5:F1} ms, release {6:F0} ms, width {7:F1} dB, low {8:F3}, dc {9:E1}, limited {10}, non-finite {11}",
-            peakDb, rmsDb, centroidHz, motion, roughness, attackMs, releaseMs, width, lowShare, dc, limitedFrames, nonFinite);
+            "peak {0:F1} dB, rms {1:F1} dB, centroid {2:F0} Hz, motion {3:F3} oct, roughness {4:F4}, attack {5:F1} ms, release {6:F0} ms, width {7:F1} dB, low {8:F3}, dc {9:E1}, limited {10}, non-finite {11}, noise {12:F1} dB, sway {13:F1} dB, low/high {14:F1} dB, decay {15:F0} ms, resonance {16:F1} dB, tail {17:F1} dB",
+            peakDb, rmsDb, centroidHz, motion, roughness, attackMs, releaseMs, width, lowShare, dc, limitedFrames, nonFinite, noiseDb, swayDb, lowDb, decayMs, resonanceDb, tailDb);
     }
 
     /// <summary>
@@ -191,6 +205,9 @@ namespace Sonosthesia.Sound.Engine
                 d.motion = Math.Sqrt(variance / centroids.Count);
             }
             d.lowShare = allPower > 0 ? lowPower / allPower : 0;
+            d.lowDb = allPower > 0 ? Math.Clamp(10 * Math.Log10(Math.Max(lowPower, 1e-12) / Math.Max(allPower - lowPower, 1e-12)), -80, 80) : 0;
+            d.swayDb = Sway(mid, hs, he, frame);
+            DescribeSpectrum(mid, hs, he, sampleRate, out d.noiseDb, out d.resonanceDb);
 
             // The amplitude envelope: 10 ms RMS every millisecond, over the whole render.
             double[] envelope = Envelope(mid, sampleRate, out int hop);
@@ -227,7 +244,118 @@ namespace Sonosthesia.Sound.Engine
                 }
                 if (heldLevel <= 0) d.releaseMs = 0;
             }
+
+            // The last note's decay from its loudest moment, and what is left after it.
+            long lastStart = firstStart;
+            if (notes != null)
+                foreach (PhraseNote note in notes) lastStart = Math.Max(lastStart, note.start);
+            int top = (int)Math.Max(0, lastStart / hop);
+            for (int i = top; i < e1; i++)
+                if (envelope[i] > envelope[Math.Min(top, envelope.Length - 1)]) top = i;
+            d.decayMs = -1;
+            for (int i = top; i < envelope.Length; i++)
+                if (envelope[i] <= 0.1 * envelope[top])
+                {
+                    d.decayMs = (i - top) * hop * 1000.0 / sampleRate;
+                    break;
+                }
+            double after = 0;
+            int t0 = (int)Math.Min(n, lastEnd), t1 = (int)Math.Min(n, lastEnd + 2 * sampleRate);
+            for (int i = t0; i < t1; i++) after += (double)mid[i] * mid[i];
+            d.tailDb = t1 > t0 ? Math.Max(-120, Db(Math.Sqrt(after / (t1 - t0))) - d.rmsDb) : -120;
             return d;
+        }
+
+        /// <summary>The spread of the frames' levels about their own straight line, in dB; a frame 40 dB under the loudest counts as that.</summary>
+        static double Sway(float[] mid, int from, int to, int frame)
+        {
+            int count = Math.Max(0, (to - from) / frame);
+            if (count < 3) return 0;
+            var level = new double[count];
+            double loudest = -240;
+            for (int f = 0; f < count; f++)
+            {
+                double sum = 0;
+                for (int i = from + f * frame, e = i + frame; i < e; i++) sum += (double)mid[i] * mid[i];
+                level[f] = Db(Math.Sqrt(sum / frame));
+                loudest = Math.Max(loudest, level[f]);
+            }
+            double sx = 0, sy = 0, sxx = 0, sxy = 0;
+            for (int f = 0; f < count; f++)
+            {
+                level[f] = Math.Max(level[f], loudest - 40);
+                sx += f;
+                sy += level[f];
+                sxx += (double)f * f;
+                sxy += f * level[f];
+            }
+            double slope = (count * sxy - sx * sy) / (count * sxx - sx * sx), at0 = (sy - slope * sx) / count, squares = 0;
+            for (int f = 0; f < count; f++) squares += Math.Pow(level[f] - at0 - slope * f, 2);
+            return Math.Sqrt(squares / count);
+        }
+
+        /// <summary>
+        /// The noise and the resonance of a held sound, from 85 ms frames. In a window of some 280 Hz a
+        /// tone leaves valleys between its partials and noise does not: a quarter of noise's bins are
+        /// under 0.29 of its mean, so the lower quartile over 0.29 is the noise in that window.
+        /// </summary>
+        static void DescribeSpectrum(float[] mid, int from, int to, double sampleRate, out double noiseDb, out double resonanceDb)
+        {
+            const int fft = 4096, window = 24;
+            const double quartileOfNoise = 0.2877;
+            var re = new double[fft];
+            var im = new double[fft];
+            var bins = new double[window];
+            var mean = new double[fft / 2 + 1];
+            double noise = 0, whole = 0;
+            int first = (int)Math.Ceiling(250 * fft / sampleRate);
+            for (int start = from; start + fft <= to; start += fft)
+            {
+                for (int i = 0; i < fft; i++)
+                {
+                    re[i] = mid[start + i] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (fft - 1)));
+                    im[i] = 0;
+                }
+                Fft(re, im);
+                for (int k = 1; k <= fft / 2; k++)
+                {
+                    re[k] = re[k] * re[k] + im[k] * im[k];
+                    mean[k] += re[k];
+                    whole += re[k];
+                }
+                for (int k = first; k + window <= fft / 2; k += window)
+                {
+                    double sum = 0;
+                    for (int i = 0; i < window; i++)
+                    {
+                        bins[i] = re[k + i];
+                        sum += bins[i];
+                    }
+                    Array.Sort(bins);
+                    noise += Math.Min(sum, window * bins[window / 4] / quartileOfNoise);
+                }
+            }
+            noiseDb = whole > 0 ? Math.Max(-120, 10 * Math.Log10(noise / whole + 1e-12)) : -120;
+
+            // Thirds of an octave from 150 Hz to 14 kHz, by their mean power; those from 600 Hz against what is on both sides.
+            const int bands = 20;
+            var band = new double[bands];
+            double peak = 1e-12;
+            for (int b = 0; b < bands; b++)
+            {
+                double lo = 150 * Math.Pow(2, b / 3.0), hi = 150 * Math.Pow(2, (b + 1) / 3.0);
+                int k0 = (int)Math.Ceiling(lo * fft / sampleRate), k1 = Math.Max(k0 + 1, (int)Math.Ceiling(hi * fft / sampleRate));
+                for (int k = k0; k < k1 && k <= fft / 2; k++) band[b] += mean[k];
+                peak = Math.Max(peak, band[b]);
+            }
+            for (int b = 0; b < bands; b++) band[b] = 10 * Math.Log10(Math.Max(band[b], peak * 1e-6));
+            resonanceDb = 0;
+            // Over the strongest of them: the edge of a steep filter is no peak, and a band can fall between two partials.
+            for (int b = 6; b + 3 < bands; b++)
+            {
+                if (band[b] < 10 * Math.Log10(peak) - 40) continue;
+                resonanceDb = Math.Max(resonanceDb, band[b] - Math.Max(Math.Max(band[b - 3], band[b - 2]), Math.Max(band[b + 2], band[b + 3])));
+            }
         }
 
         /// <summary>

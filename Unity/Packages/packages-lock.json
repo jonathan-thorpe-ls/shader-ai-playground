@@ -68,7 +68,8 @@
         "com.sonosthesia.channels.interaction": "2.0.0",
         "com.sonosthesia.json": "2.0.0",
         "com.sonosthesia.pitch": "2.0.0",
-        "com.sonosthesia.sound": "2.0.0"
+        "com.sonosthesia.sound": "2.0.0",
+        "com.sonosthesia.sound.channels": "2.0.0"
       }
     },
     "com.sonosthesia.json": {
@@ -214,6 +215,15 @@
       "dependencies": {
         "com.unity.burst": "2.0.0",
         "com.unity.inputsystem": "6.7.0"
+      }
+    },
+    "com.sonosthesia.sound.channels": {
+      "version": "file:com.sonosthesia.sound.channels",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.channels": "2.0.0",
+        "com.sonosthesia.sound": "2.0.0"
       }
     },
     "com.sonosthesia.sound.graph": {

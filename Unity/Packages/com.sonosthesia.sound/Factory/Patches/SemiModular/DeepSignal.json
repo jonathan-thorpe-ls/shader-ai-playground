@@ -351,6 +351,30 @@
    "value": 0.4
   },
   {
+   "id": "Route16Source",
+   "value": 21.0
+  },
+  {
+   "id": "Route16Destination",
+   "value": 56.0
+  },
+  {
+   "id": "Route16Amount",
+   "value": 0.3
+  },
+  {
+   "id": "Route17Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route17Destination",
+   "value": 38.0
+  },
+  {
+   "id": "Route17Amount",
+   "value": 0.2
+  },
+  {
    "id": "MasterGainDb",
    "value": -3.5
   }
@@ -403,15 +427,19 @@
   },
   {
    "id": "Macro2Name",
-   "text": "Sea"
+   "text": "Air"
   },
   {
    "id": "Macro3Name",
-   "text": "Hull"
+   "text": "Ring"
   },
   {
    "id": "Macro4Name",
-   "text": "Range"
+   "text": "Space"
+  },
+  {
+   "id": "Macro5Name",
+   "text": "Brightness"
   }
  ],
  "tags": [

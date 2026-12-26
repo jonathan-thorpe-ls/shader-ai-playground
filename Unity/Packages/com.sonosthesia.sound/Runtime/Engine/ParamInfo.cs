@@ -165,7 +165,7 @@ namespace Sonosthesia.Sound.Engine
                 case ParamUnit.Decibels:
                     return value.ToString("0.0", c) + " dB";
                 case ParamUnit.Percent:
-                    return (value * 100f).ToString("0", c) + " %";
+                    return sign + (value * 100f).ToString("0", c) + " %";
                 default:
                     return sign + value.ToString(steps > 0 ? "0" : "0.00", c);
             }

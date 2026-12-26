@@ -403,6 +403,18 @@
    "value": 0.7
   },
   {
+   "id": "Route16Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route16Destination",
+   "value": 26.0
+  },
+  {
+   "id": "Route16Amount",
+   "value": 0.25
+  },
+  {
    "id": "MasterGainDb",
    "value": -13.0
   }
@@ -443,7 +455,7 @@
   },
   {
    "id": "Macro1Name",
-   "text": "Stride"
+   "text": "Motion"
   },
   {
    "id": "Macro2Name",
@@ -455,7 +467,11 @@
   },
   {
    "id": "Macro4Name",
-   "text": "Hall"
+   "text": "Space"
+  },
+  {
+   "id": "Macro5Name",
+   "text": "Brightness"
   }
  ],
  "tags": [

@@ -128,7 +128,7 @@
         },
         {
             "id": "Route5Amount",
-            "value": 0.4
+            "value": 0.3
         },
         {
             "id": "Route6Source",
@@ -153,6 +153,62 @@
         {
             "id": "MasterGainDb",
             "value": -6
+        },
+        {
+            "id": "Route7Source",
+            "value": 19
+        },
+        {
+            "id": "Route7Destination",
+            "value": 58
+        },
+        {
+            "id": "Route7Amount",
+            "value": 0.25
+        },
+        {
+            "id": "Route8Source",
+            "value": 20
+        },
+        {
+            "id": "Route8Destination",
+            "value": 16
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.8
+        },
+        {
+            "id": "Route9Source",
+            "value": 21
+        },
+        {
+            "id": "Route9Destination",
+            "value": 19
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.2
+        },
+        {
+            "id": "Route10Source",
+            "value": 8
+        },
+        {
+            "id": "Route10Scale",
+            "value": 22
+        },
+        {
+            "id": "Route10Destination",
+            "value": 32
+        },
+        {
+            "id": "Route10Amount",
+            "value": 0.5
+        },
+        {
+            "id": "Modulator1Rate",
+            "value": 5
         }
     ],
     "instrument": "Wavetable",
@@ -175,11 +231,27 @@
         },
         {
             "id": "Macro3Name",
-            "text": "Tone"
+            "text": "Brightness"
         },
         {
             "id": "Macro4Name",
             "text": "Click"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Ring"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Air"
+        },
+        {
+            "id": "Macro7Name",
+            "text": "Grit"
+        },
+        {
+            "id": "Macro8Name",
+            "text": "Motion"
         }
     ],
     "tags": [

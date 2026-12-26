@@ -15,6 +15,7 @@
         "Sonosthesia.Channels.Interaction.Runtime",
         "Sonosthesia.Channels.Tests.EditMode",
         "Sonosthesia.Sound.Dsp",
+        "Sonosthesia.Sound.Channels",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
         "Sonosthesia.Instrument.Layout.Splines",
@@ -23,7 +24,8 @@
         "Unity.Splines.Editor",
         "Unity.Mathematics",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Sonosthesia.Midi.Channels"
     ],
     "includePlatforms": [
         "Editor"

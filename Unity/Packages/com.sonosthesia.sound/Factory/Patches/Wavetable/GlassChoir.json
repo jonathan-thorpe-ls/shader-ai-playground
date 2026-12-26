@@ -132,7 +132,7 @@
         },
         {
             "id": "Route6Amount",
-            "value": -0.4
+            "value": 0.4
         },
         {
             "id": "Macro3",
@@ -173,6 +173,46 @@
         {
             "id": "Route7Amount",
             "value": 0.4
+        },
+        {
+            "id": "Route8Source",
+            "value": 8.0
+        },
+        {
+            "id": "Route8Scale",
+            "value": 19.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 22.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.25
+        },
+        {
+            "id": "Route9Source",
+            "value": 20.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 59.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route10Source",
+            "value": 20.0
+        },
+        {
+            "id": "Route10Destination",
+            "value": 25.0
+        },
+        {
+            "id": "Route10Amount",
+            "value": 0.4
         }
     ],
     "instrument": "Wavetable",
@@ -199,7 +239,15 @@
         },
         {
             "id": "Macro4Name",
-            "text": "Warmth"
+            "text": "Brightness"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Motion"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Ring"
         }
     ],
     "tags": [

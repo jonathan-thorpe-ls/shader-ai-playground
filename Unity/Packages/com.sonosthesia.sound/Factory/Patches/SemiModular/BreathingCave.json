@@ -427,7 +427,7 @@
   },
   {
    "id": "Macro1Name",
-   "text": "Mouth"
+   "text": "Brightness"
   },
   {
    "id": "Macro2Name",
@@ -435,11 +435,11 @@
   },
   {
    "id": "Macro3Name",
-   "text": "Wind"
+   "text": "Motion"
   },
   {
    "id": "Macro4Name",
-   "text": "Depth"
+   "text": "Space"
   }
  ],
  "tags": [

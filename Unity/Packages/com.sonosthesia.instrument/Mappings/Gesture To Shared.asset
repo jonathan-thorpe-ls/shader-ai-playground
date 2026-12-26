@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 622e0d9dd8d3a42dfbeb636f62c1afc3, type: 3}
+  m_Name: Gesture To Shared
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.SoundMapping
+  inputSchema: gesture
+  outputSchema: soundShared
+  notes: 'A touch as a hand on the whole sound: pressure opens the room, the height on the object makes everything brighter or darker, twisting one way stirs it and the other way calms it.'
+  rows:
+  - input: pressure
+    from: 0
+    neutral: 0
+    to: 1
+    output: space
+    atFrom: 0
+    atTo: 0.7
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: position.y
+    from: -1
+    neutral: 0
+    to: 1
+    output: brightness
+    atFrom: -0.5
+    atTo: 0.5
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: twist
+    from: -1
+    neutral: 0
+    to: 1
+    output: motion
+    atFrom: -0.6
+    atTo: 0.6
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4

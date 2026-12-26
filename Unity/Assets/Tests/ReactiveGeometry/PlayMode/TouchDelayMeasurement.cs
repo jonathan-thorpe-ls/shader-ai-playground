@@ -8,6 +8,7 @@ using System.Text;
 using NUnit.Framework;
 using Sonosthesia.Instrument;
 using Sonosthesia.ProcGeo.Channels;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
@@ -38,7 +39,7 @@ namespace Sonosthesia.ProcGeo.PlayModeTests
             $"{ReactiveGeometryDemoCatalogue.SceneRoot}/{TouchScenes.ProbePad}.unity";
 
         /// <summary>The synth's target, each note-on's frame and the engine's frame at that moment written down.</summary>
-        private sealed class LoggingTarget : IGestureVoiceTarget
+        private sealed class LoggingTarget : IVoiceTarget
         {
             private readonly SynthVoiceTarget _inner;
             public readonly List<(double time, long frame, long stream, long engine, int unityFrame, int voice)> NoteOns = new();

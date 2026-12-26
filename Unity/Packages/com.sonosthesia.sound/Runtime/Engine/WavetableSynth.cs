@@ -351,7 +351,7 @@ namespace Sonosthesia.Sound.Engine
                 if (amount == 0f || k < 0 || k >= WavetableParameters.Modulators) continue;
                 if (!IsShared(values, from) || (scale > 0 && !IsShared(values, scale))) continue;
                 float v = amount * g[from];
-                if (scale > 0 && scale < WavetableParameters.SourceCount) v *= g[scale];
+                if (scale > 0 && scale < WavetableParameters.SourceCount) v *= WavetableModulation.AsScale(scale, g[scale]);
                 _freeOctaves[k] += v * WavetableModulation.Unit(WavetableDestination.Modulator1Rate);
             }
         }

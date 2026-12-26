@@ -491,6 +491,30 @@
    "value": 0.5
   },
   {
+   "id": "Route15Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route15Destination",
+   "value": 35.0
+  },
+  {
+   "id": "Route15Amount",
+   "value": 0.25
+  },
+  {
+   "id": "Route16Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route16Destination",
+   "value": 38.0
+  },
+  {
+   "id": "Route16Amount",
+   "value": 0.2
+  },
+  {
    "id": "MasterGainDb",
    "value": -9.6
   }
@@ -555,11 +579,15 @@
   },
   {
    "id": "Macro3Name",
-   "text": "Stutter"
+   "text": "Motion"
   },
   {
    "id": "Macro4Name",
-   "text": "Steam"
+   "text": "Air"
+  },
+  {
+   "id": "Macro5Name",
+   "text": "Brightness"
   }
  ],
  "tags": [

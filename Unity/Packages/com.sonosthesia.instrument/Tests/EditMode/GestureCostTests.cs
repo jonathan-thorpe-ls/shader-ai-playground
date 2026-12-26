@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using NUnit.Framework;
 using Sonosthesia.Channels;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using C = Sonosthesia.Channels.ChannelSchemas.CollisionFields;
@@ -112,7 +113,7 @@ namespace Sonosthesia.Instrument.Tests
             }
         }
 
-        private sealed class CountingTarget : IGestureVoiceTarget
+        private sealed class CountingTarget : IVoiceTarget
         {
             private int _next;
             public int Streamed;

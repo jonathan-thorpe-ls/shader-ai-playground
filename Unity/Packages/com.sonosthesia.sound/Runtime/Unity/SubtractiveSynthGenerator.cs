@@ -205,6 +205,34 @@ namespace Sonosthesia.Sound.Unity
 
         // What the note base needs (phase 5, M10).
 
+        public override int SharedParameterCount => SubtractiveParameters.Count;
+        public override bool TryGetSharedParameter(int parameter, out ParamInfo info)
+        {
+            bool known = (uint)parameter < SubtractiveParameters.Count;
+            info = known ? SubtractiveParameters.Table[parameter] : default;
+            return known;
+        }
+        public override float GetRest(int parameter) => GetParameterTarget((SubtractiveParam)parameter);
+        public override bool TryGetSharedBend(out int parameter, out float perSemitone)
+        {
+            parameter = (int)SubtractiveParam.PitchBendSemitones;
+            perSemitone = 1f;
+            return true;
+        }
+        public override int MacroCount => SubtractiveParameters.Macros;
+        public override int MacroParameter(int macro) => (uint)macro < SubtractiveParameters.Macros ? (int)SubtractiveParam.Macro1 + macro : -1;
+        public override string GetMacroName(int macro) => initialPatch != null ? initialPatch.MacroName(macro) : null;
+
+        /// <summary>Names macro <paramref name="macro"/> (0-based) in the current patch; null or empty removes the name.</summary>
+        public void SetMacroName(int macro, string macroName)
+        {
+            if ((uint)macro >= SubtractiveParameters.Macros || initialPatch == null) return;
+            if (initialPatch.MacroName(macro) == (string.IsNullOrEmpty(macroName) ? null : macroName)) return;
+            initialPatch.SetText(SynthPatch.MacroNameId(macro), macroName);
+            RaiseNamesChanged();
+            RaiseStoredParameterChanged();
+        }
+
         public override int VoiceDestinationCount => SubtractiveVoice.OffsetCount;
         public override void VoiceOffsetLimits(int destination, out float min, out float max) =>
             SubtractiveVoice.OffsetLimits((ModDestination)destination, out min, out max);
@@ -276,6 +304,8 @@ namespace Sonosthesia.Sound.Unity
             SyncPersistedTargets();
             var control = new SubtractiveSynthControl { seed = seed, core = core };
             _targets.BeginInstance(control.initial);
+            ContributeTo(control.initial);
+            _targets.RememberInitial(control.initial);
             BeginNoteInstance();
             return context.AllocateGenerator(new SubtractiveSynthRealtime(), control, nestedFormat, creationParameters);
         }
@@ -293,6 +323,7 @@ namespace Sonosthesia.Sound.Unity
                 return;
             }
             initialPatch ??= SynthPatch.CreateDefault();
+            RaiseNamesChanged();
             float[] values = initialPatch.Resolve();
             for (int p = 0; p < values.Length; p++)
                 if (_targets.Differs(p, values)) SetParameter((SubtractiveParam)p, values[p]);
@@ -309,17 +340,21 @@ namespace Sonosthesia.Sound.Unity
             float[] values = patch.Resolve();
             string patchName = patch.name;
             EnsureTargets();
+            for (int m = 0; m < SubtractiveParameters.Macros; m++) initialPatch.SetText(SynthPatch.MacroNameId(m), patch.MacroName(m));
+            RaiseNamesChanged();
             for (int p = 0; p < SubtractiveParameters.Count; p++)
                 if (_targets.Persists(p)) SetParameter((SubtractiveParam)p, values[p]);
             initialPatch.name = patchName;
             return true;
         }
 
-        /// <summary>A patch of the current targets of every persisted parameter.</summary>
+        /// <summary>A patch of the current targets of every persisted parameter, with the macros' names.</summary>
         public override SynthPatch CapturePatch(string patchName)
         {
             EnsureTargets();
-            return _targets.Capture(patchName, PatchInstrument);
+            SynthPatch patch = _targets.Capture(patchName, PatchInstrument);
+            for (int m = 0; m < SubtractiveParameters.Macros; m++) patch.SetText(SynthPatch.MacroNameId(m), GetMacroName(m));
+            return patch;
         }
 
         // Per-voice offsets by the subtractive voice's destinations (phase 4 plan §5.2); the base does the work.
@@ -379,7 +414,7 @@ namespace Sonosthesia.Sound.Unity
             }
             float v = Target(parameter, value);
             int ramp = Streams.GlobalStream(parameter, frame, StreamSampleRate);
-            Send(SynthEvent.Ramp(frame, parameter, v, ramp));
+            Send(SynthEvent.Ramp(frame, parameter, WithContribution(p, v), ramp));
             Changed(parameter, v);
         }
 
@@ -389,7 +424,7 @@ namespace Sonosthesia.Sound.Unity
             int p = (int)parameter;
             if (p < 0 || p >= SubtractiveParameters.Count) return;
             float v = Target(parameter, value);
-            if (HasInstance) Send(SynthEvent.Ramp(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, v, math.max(0, rampFrames)));
+            if (HasInstance) Send(SynthEvent.Ramp(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, WithContribution(p, v), math.max(0, rampFrames)));
             Changed(parameter, v);
         }
 
@@ -412,7 +447,7 @@ namespace Sonosthesia.Sound.Unity
             int p = (int)parameter;
             if (p < 0 || p >= SubtractiveParameters.Count) return;
             float v = Target(parameter, value);
-            if (HasInstance) Send(SynthEvent.SetParameter(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, v));
+            if (HasInstance) Send(SynthEvent.SetParameter(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, WithContribution(p, v)));
             Changed(parameter, v);
         }
 
@@ -434,6 +469,7 @@ namespace Sonosthesia.Sound.Unity
             int p = (int)parameter;
             if (p < 0 || p >= SubtractiveParameters.Count) return;
             float v = Target(parameter, value);
+            ContributeAgain(p);
             Changed(parameter, v);
         }
     }

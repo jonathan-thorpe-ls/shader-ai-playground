@@ -37,6 +37,9 @@ namespace Sonosthesia.Sound.UI.Synth
         /// <summary>The destinations the drop-downs offer, by their place.</summary>
         readonly List<int> _offered = new List<int>();
         readonly Knob[] _macros = new Knob[P.Macros];
+        /// <summary>What a route's source and scale list: the macros by the patch's names.</summary>
+        string[] _sources;
+        readonly SharedReach _reach;
         readonly StepEditor[] _patterns = new StepEditor[P.Modulators];
         readonly VisualElement[] _lfoGroups = new VisualElement[P.Modulators], _stepGroups = new VisualElement[P.Modulators];
         readonly Scope _scope;
@@ -60,6 +63,8 @@ namespace Sonosthesia.Sound.UI.Synth
             _root = root;
             _beforeChange = beforeChange;
             _afterChange = afterChange;
+            _sources = Sources();
+            _reach = new SharedReach(P.Count, _synth.GetParameterTarget, InfoNow, ShowReach);
             _binder = Binder();
             root.Query(className: ParamControlBinder.ParameterUssClassName).ForEach(Bind);
             for (int m = 0; m < P.Modulators; m++) BindModulator(m);
@@ -74,7 +79,7 @@ namespace Sonosthesia.Sound.UI.Synth
 
             _synth.ParameterChanged += OnParameterChanged;
             _synth.ModuleChanged += OnModuleChanged;
-            _synth.StoredParameterChanged += ShowMacroNames;
+            _synth.StoredParameterChanged += OnStoredParameterChanged;
             for (int p = P.LevelA; p < P.Count; p++) Show(p, _synth.GetParameterTarget(p));
             ShowDestinations();
             ShowMacroNames();
@@ -85,7 +90,7 @@ namespace Sonosthesia.Sound.UI.Synth
         {
             _synth.ParameterChanged -= OnParameterChanged;
             _synth.ModuleChanged -= OnModuleChanged;
-            _synth.StoredParameterChanged -= ShowMacroNames;
+            _synth.StoredParameterChanged -= OnStoredParameterChanged;
             if (_diagram != null) _diagram.chosen -= Choose;
             _binder.Dispose();
             _slotBinder?.Dispose();
@@ -99,6 +104,7 @@ namespace Sonosthesia.Sound.UI.Synth
         ParamInfo Info(int p)
         {
             ParamInfo info = _synth.ParameterTable[p];
+            if (p >= P.Route1 && (p - P.Route1) % P.RouteStride < 2) info.choices = _sources;
             int slot = P.SlotOf(p);
             if (slot < 0) return info;
             string[] names = SemiModularPatches.ContentOf(p, _synth.ModuleIn(slot)) switch
@@ -194,19 +200,85 @@ namespace Sonosthesia.Sound.UI.Synth
             else if (field >= WavetableParameters.ModulatorHeader && _patterns[m] != null) _patterns[m].SetWithoutNotify(field - WavetableParameters.ModulatorHeader, value);
         }
 
-        string MacroName(int m)
+        void OnStoredParameterChanged()
         {
-            string name = _synth.GetMacroName(m);
-            return string.IsNullOrEmpty(name) ? "Macro " + (m + 1) : name;
+            ShowMacroNames();
+            ShowReach();
         }
 
+        string[] Sources() => MacroNames.Listed(_synth.ParameterTable[P.Route1].choices, (int)SemiModularSource.Macro1, _synth);
+
+        /// <summary>The macros by the patch's names wherever they are named; one that moves nothing is dimmed.</summary>
         void ShowMacroNames()
         {
-            for (int m = 0; m < P.Macros; m++)
-                if (_macros[m] != null && _macros[m].label != MacroName(m)) _macros[m].label = MacroName(m);
+            MacroNames.Show(_macros, _synth, MovingMacros());
+            string[] sources = Sources();
+            if (MacroNames.Same(sources, _sources)) return;
+            _sources = sources;
+            for (int r = 0; r < P.Routes; r++)
+            {
+                _binder.SetChoices(P.Route(r), sources);
+                _binder.SetChoices(P.Route(r) + 1, sources);
+            }
+            Envelopes?.ShowPoint();
+            ShowRoutes();
+        }
+
+        /// <summary>The macros that move something, a bit each: a working route's source or scale, or what a point of an envelope follows.</summary>
+        int MovingMacros()
+        {
+            int moving = 0;
+            for (int r = 0; r < P.Routes; r++)
+            {
+                int source = (int)_synth.GetParameterTarget(P.Route(r)), scale = (int)_synth.GetParameterTarget(P.Route(r) + 1), destination = (int)_synth.GetParameterTarget(P.Route(r) + 2);
+                if (source == 0 || _synth.GetParameterTarget(P.Route(r) + 3) == 0f || !Exists(destination) || !Reaches(source, scale, destination)) continue;
+                if (source >= (int)SemiModularSource.Macro1) moving |= 1 << source - (int)SemiModularSource.Macro1;
+                if (scale >= (int)SemiModularSource.Macro1) moving |= 1 << scale - (int)SemiModularSource.Macro1;
+            }
+            for (int e = 0; e < P.Envelopes; e++) moving |= _synth.GetEnvelope(e).MovingMacros;
+            return moving;
+        }
+
+        // ------------------------------------------------------------------ what the macros and the wheel move
+
+        ParamInfo InfoNow(int p) => _synth.ParameterTable[p];
+
+        /// <summary>A source's value for every note, with what pulls on it now.</summary>
+        float SharedValue(int source) => _synth.GetSoundingValue(source == (int)SemiModularSource.ModWheel ? P.ModWheel : P.Macro1 + source - (int)SemiModularSource.Macro1);
+
+        /// <summary>Shows on every knob where the macros and the wheel take it. A route that a note's own source scales is left out: it is another for each note.</summary>
+        void ShowReach()
+        {
+            _reach.Begin();
+            for (int r = 0; r < P.Routes; r++)
+            {
+                int source = (int)_synth.GetParameterTarget(P.Route(r)), scale = (int)_synth.GetParameterTarget(P.Route(r) + 1), destination = (int)_synth.GetParameterTarget(P.Route(r) + 2);
+                float amount = _synth.GetParameterTarget(P.Route(r) + 3);
+                if (amount == 0f || !P.IsShared(source) || scale != 0 && !P.IsShared(scale) || !Exists(destination)) continue;
+                DestinationSpec spec = SpecNow(destination);
+                if (spec.parameter < 0) continue;
+                float value = SharedValue(source) * (scale == 0 ? 1f : P.AsScale(scale, SharedValue(scale)));
+                _reach.Add(spec.parameter, amount * spec.unit, spec.octaves, value, source == (int)SemiModularSource.ModWheel ? 0f : -1f);
+            }
+            _reach.End();
+        }
+
+        void ShowReach(int p, float now, float low, float high)
+        {
+            if (_binder.TryGetKnob(p, out Knob knob) || _slotBinder != null && _slotBinder.TryGetKnob(p, out knob)) knob.SetReach(now, low, high);
         }
 
         // ------------------------------------------------------------------ routes
+
+        /// <summary>How a destination moves with the module its slot holds now.</summary>
+        DestinationSpec SpecNow(int destination) => P.Destination(destination, P.CellOf(destination, out int slot, out _) ? _synth.ModuleIn(slot) : ModuleType.Off);
+
+        /// <summary>Whether there is something at a destination with the modules of now.</summary>
+        bool Exists(int destination) => destination > 0 && SpecNow(destination).unit != 0f &&
+            (destination < P.VoiceDestinations || _synth.ModuleIn(P.FirstOutputSlot + (destination - P.VoiceDestinations) / P.PerOutput) != ModuleType.Off);
+
+        /// <summary>Whether a route can reach its destination: all notes share an output slot, so a note's own source does not.</summary>
+        bool Reaches(int source, int scale, int destination) => destination < P.VoiceDestinations || IsShared(source) && (scale == 0 || IsShared(scale));
 
         /// <summary>The destinations that exist with these modules, offered by every route.</summary>
         void ShowDestinations()
@@ -216,8 +288,7 @@ namespace Sonosthesia.Sound.UI.Synth
             var offered = new List<string>();
             for (int d = 0; d < names.Length; d++)
             {
-                if (d > 0 && P.Destination(d, P.CellOf(d, out int slot, out _) ? _synth.ModuleIn(slot) : ModuleType.Off).unit == 0f) continue;
-                if (d >= P.VoiceDestinations && _synth.ModuleIn(P.FirstOutputSlot + (d - P.VoiceDestinations) / P.PerOutput) == ModuleType.Off) continue;
+                if (d > 0 && !Exists(d)) continue;
                 _offered.Add(d);
                 offered.Add(names[d]);
             }
@@ -249,7 +320,7 @@ namespace Sonosthesia.Sound.UI.Synth
             {
                 if (_destinations[r] == null) continue;
                 int source = (int)_synth.GetParameterTarget(P.Route(r)), destination = (int)_synth.GetParameterTarget(P.Route(r) + 2), scale = (int)_synth.GetParameterTarget(P.Route(r) + 1);
-                bool idle = source != 0 && destination >= P.VoiceDestinations && !(IsShared(source) && (scale == 0 || IsShared(scale)));
+                bool idle = source != 0 && !Reaches(source, scale, destination);
                 _destinations[r].parent.EnableInClassList(IdleRouteUssClassName, idle);
                 _destinations[r].tooltip = idle ? "All notes share an output slot: only the wheel, a macro or a free modulator moves it." : "";
             }
@@ -270,7 +341,7 @@ namespace Sonosthesia.Sound.UI.Synth
         string SourceName(int source)
         {
             int macro = source - (int)SemiModularSource.Macro1;
-            return macro >= 0 && macro < P.Macros ? MacroName(macro) : _synth.ParameterTable[P.Route1].choices[source];
+            return macro >= 0 && macro < P.Macros ? MacroNames.Of(_synth, macro) : _synth.ParameterTable[P.Route1].choices[source];
         }
 
         void ShowBox(int slot)
@@ -411,6 +482,7 @@ namespace Sonosthesia.Sound.UI.Synth
             _slot.Add(_slotRoutes);
             ShowSlotRoutes();
             ShowOn();
+            ShowReach();
         }
 
         void ShowOn() => _slot?.EnableInClassList(OffSlotUssClassName,
@@ -442,6 +514,7 @@ namespace Sonosthesia.Sound.UI.Synth
         /// <summary>Refreshes the monitors; <paramref name="seconds"/> since the last call. Safe without an instance.</summary>
         public void Poll(float seconds)
         {
+            ShowReach();
             if (_scope != null) _scope.SetSamples(_scopeSamples, _synth.ReadScope(_scopeSamples, out _));
             if (_meter != null)
             {

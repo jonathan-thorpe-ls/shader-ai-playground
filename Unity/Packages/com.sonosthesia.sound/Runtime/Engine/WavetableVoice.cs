@@ -541,6 +541,7 @@ namespace Sonosthesia.Sound.Engine
         /// </summary>
         internal bool SetOffset(int id, int destination, float value, int updates)
         {
+            if (VoiceMacros.TryMacro(destination, out int macro)) return _note.SetMacro(id, macro, value, updates);
             if (destination <= 0 || destination >= Destinations) return false;
             WavetableModulation.OffsetLimits((WavetableDestination)destination, out float min, out float max);
             value = math.clamp(value, min, max);
@@ -837,6 +838,14 @@ namespace Sonosthesia.Sound.Engine
                     if (WavetableModulator.Trigger(_shared->values, k) == ModulatorTrigger.Note) return _modulatorLast[k];
                     return shared != null ? shared[s] : 0f;
                 }
+                case WavetableSource.Macro1:
+                case WavetableSource.Macro2:
+                case WavetableSource.Macro3:
+                case WavetableSource.Macro4:
+                case WavetableSource.Macro5:
+                case WavetableSource.Macro6:
+                case WavetableSource.Macro7:
+                case WavetableSource.Macro8: return _note.macros.Of(s - (int)WavetableSource.Macro1, shared != null ? shared[s] : 0f);
                 default: return shared != null ? shared[s] : 0f;
             }
         }
@@ -883,7 +892,7 @@ namespace Sonosthesia.Sound.Engine
                     if (to < FirstFactor || to >= FirstFactor + FactorCount) continue;
                     if (from <= 0 || amount == 0f || from >= WavetableParameters.SourceCount) continue;
                     float v = amount * SourceBefore(from, shared, basePitch);
-                    if (scale > 0 && scale < WavetableParameters.SourceCount) v *= SourceBefore(scale, shared, basePitch);
+                    if (scale > 0 && scale < WavetableParameters.SourceCount) v *= WavetableModulation.AsScale(scale, SourceBefore(scale, shared, basePitch));
                     _factor[to - FirstFactor] += v * WavetableModulation.Unit((WavetableDestination)to);
                 }
             }
@@ -908,6 +917,9 @@ namespace Sonosthesia.Sound.Engine
             float* shared = _shared->globalSources;
             for (int s = 0; s < WavetableParameters.SourceCount; s++) source[s] = shared != null ? shared[s] : 0f;
             source[(int)WavetableSource.None] = 0f;
+            if (_note.macros.On)
+                for (int m = 0; m < WavetableParameters.Macros; m++)
+                    source[(int)WavetableSource.Macro1 + m] = _note.macros.Of(m, source[(int)WavetableSource.Macro1 + m]);
             source[(int)WavetableSource.Velocity] = _note.velocity;
             source[(int)WavetableSource.Key] = (basePitch - 60f) * (1f / 60f);
             source[(int)WavetableSource.Random] = _noteRandom;
@@ -941,7 +953,7 @@ namespace Sonosthesia.Sound.Engine
                 float amount = values[b + 3];
                 if (from <= 0 || to <= 0 || amount == 0f || from >= WavetableParameters.SourceCount || to >= Destinations) continue;
                 float v = amount * source[from];
-                if (scale > 0 && scale < WavetableParameters.SourceCount) v *= source[scale];
+                if (scale > 0 && scale < WavetableParameters.SourceCount) v *= WavetableModulation.AsScale(scale, source[scale]);
                 _mod[to] += v;
             }
             for (int d = 1; d < FirstFactor; d++)
@@ -981,6 +993,7 @@ namespace Sonosthesia.Sound.Engine
                 _envelopeVersion = _shared->envelopeVersion;
             }
             AdvanceOffsets();
+            _note.macros.Advance();
             float basePitch = _glide.Next();
             // An absolute pitch replaces the note's, glide included (phase 6, M5).
             if (_note.absolute.Has((int)WavetableDestination.Pitch)) basePitch = _note.absolute.value[(int)WavetableDestination.Pitch];

@@ -76,6 +76,7 @@ namespace Sonosthesia.Testing.Tests
         {
             ("Channels.Signals*", "Signals*"),
             ("Sound.Midi*", "Midi*"),
+            ("Sound.Channels*", "Channels.Runtime"),
             ("Midi.Channels*", "Channels.Runtime"),
             ("ProcGeo.Channels*", "Channels.Runtime"),
             ("ProcGeo.Signals*", "Signals.Runtime"),
@@ -173,6 +174,9 @@ namespace Sonosthesia.Testing.Tests
                 .Runtime("Sound.Unity", "Sound.Dsp", "Sound.Engine")
                 .Runtime("Sound.Measure", "Sound.Dsp", "Sound.Engine", "Sound.Unity")
                 .Editor("Sound.Editor", "Sound.Dsp", "Sound.Engine", "Sound.Unity"),
+            Package("sound.channels", Uses("sound", "channels"), "Channels.Tests.EditMode")
+                .Runtime("Sound.Channels", "Channels.Runtime", "Sound.Engine", "Sound.Unity")
+                .Editor("Sound.Channels.Editor", "Sound.Channels", "Channels.Runtime", "Sound.Engine", "Sound.Unity"),
             Package("sound.ui", Uses("sound", "pitch"), "Sound.Editor")
                 .Runtime("Sound.UI", "Pitch")
                 .Runtime("Sound.UI.Synth", "Sound.UI", "Sound.Dsp", "Sound.Engine", "Sound.Unity", "Sound.Measure")
@@ -186,12 +190,12 @@ namespace Sonosthesia.Testing.Tests
                 .Runtime("Sound.Midi", "Sound.Engine", "Sound.Unity", "Midi", "Midi.Unity", "Midi.RtMidi"),
 
             // Virtual Instrument
-            Package("instrument", Uses("channels", "channels.interaction", "sound", "json", "pitch"), "Channels.Tests.EditMode")
+            Package("instrument", Uses("channels", "channels.interaction", "sound", "sound.channels", "json", "pitch"), "Channels.Tests.EditMode")
                 .Runtime("Instrument.Pitch", "Json", "Pitch").WithoutEngine()
                 .Runtime("Instrument.Layout", "Instrument.Pitch", "Channels.Runtime", "Channels.Interaction.Runtime")
                 .Runtime("Instrument.Layout.Splines", "Instrument.Layout")
-                .Runtime("Instrument", "Channels.Runtime", "Channels.Interaction.Runtime", "Sound.Engine", "Sound.Unity")
-                .Runtime("Instrument.Measure", "Instrument", "Channels.Runtime", "Sound.Dsp", "Sound.Engine", "Sound.Unity")
+                .Runtime("Instrument", "Channels.Runtime", "Channels.Interaction.Runtime", "Sound.Channels", "Sound.Engine", "Sound.Unity")
+                .Runtime("Instrument.Measure", "Instrument", "Channels.Runtime", "Sound.Channels", "Sound.Dsp", "Sound.Engine", "Sound.Unity")
                 .Editor("Instrument.Editor", "Instrument", "Channels.Runtime")
                 .Editor("Instrument.Layout.Editor", "Instrument.Layout", "Instrument.Pitch", "Pitch", "Channels.Runtime", "Channels.Interaction.Runtime")
                 .Editor("Instrument.Layout.Splines.Editor", "Instrument.Layout", "Instrument.Layout.Editor", "Instrument.Layout.Splines"),

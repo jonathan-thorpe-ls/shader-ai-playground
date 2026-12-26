@@ -41,36 +41,11 @@ namespace Sonosthesia.Sound.Editor
         /// <summary>The wavetable synth on any events.</summary>
         public static PatchRender Wavetable(SynthPatch patch, WavetableSet set, string phraseName, List<SynthEvent> events, int frames, IReadOnlyList<PhraseNote> notes)
         {
-            float[] values = patch.ResolveWavetable(set, out _, out _);
-            int count = set != null ? Math.Min(set.Count, WavetableParameters.TableSlots) : 0;
-            var acquired = new List<WavetableAsset>();
-            var slots = (WavetableDescriptor*)UnsafeUtility.Malloc(sizeof(WavetableDescriptor) * WavetableParameters.TableSlots, 16, Allocator.Persistent);
-            UnsafeUtility.MemClear(slots, sizeof(WavetableDescriptor) * WavetableParameters.TableSlots);
-            WavetableSynth* synth = WavetableSynth.Create(SampleRate, Seed);
-            try
-            {
-                for (int i = 0; i < count; i++)
-                    if (set.tables[i] != null && WavetableStore.Acquire(set.tables[i], out WavetableDescriptor d))
-                    {
-                        slots[i] = d;
-                        acquired.Add(set.tables[i]);
-                    }
-                synth->limiterOn = true;
-                synth->SetBank(slots);
-                for (int p = 0; p < WavetableParameters.Count; p++) synth->Initialise((WavetableParam)p, values[p]);
-                var left = new float[frames];
-                var right = new float[frames];
-                fixed (float* l = left)
-                fixed (float* r = right)
-                    OfflineRenderer.RenderStereo(synth, events, l, r, frames, HostBlock);
-                return Finish(phraseName, left, right, synth->LimitedFrames, notes);
-            }
-            finally
-            {
-                WavetableSynth.Destroy(synth);
-                UnsafeUtility.Free(slots, Allocator.Persistent);
-                foreach (WavetableAsset a in acquired) WavetableStore.Release(a);
-            }
+            using var player = new WavetablePlayer(patch, set);
+            var left = new float[frames];
+            var right = new float[frames];
+            player.Render(events, left, right);
+            return Finish(phraseName, left, right, player.synth->LimitedFrames, notes);
         }
 
         /// <summary>The semi-modular instrument on <paramref name="phrase"/> (phase 8, M15); for a macro sweep, the macro moves.</summary>

@@ -47,6 +47,14 @@ namespace Sonosthesia.Sound.PlayTests
         /// count as evolving; and at least this many of the 32 semi-modular patches do (phase 8 plan §5.7).
         /// </summary>
         public const double NewColourDb = 3;
+
+        /// <summary>
+        /// With a macro at -1 a patch may be this quiet and no quieter (Virtual Instrument phase 4 plan §5.3, M5): 12 dB under
+        /// the window it is held to at rest.
+        /// </summary>
+        public const double MinRmsBelowRestDb = MinRmsDb - 12;
+        /// <summary>The words a patch has beside <c>brightness</c>, at least (that plan's D11).</summary>
+        public const int MinOtherWords = 2;
         public const int MinEvolving = 10;
 
         WavetableSet _set;
@@ -124,7 +132,7 @@ namespace Sonosthesia.Sound.PlayTests
 
         PatchPlayer Player(SynthPatch patch) => patch.IsSemiModular ? new SemiModularPatchPlayer(patch, _set, _samples) : new WavetablePatchPlayer(patch, _set);
 
-        Measured Measure(SynthPatch patch)
+        Measured Measure(SynthPatch patch, PatchWords.PatchReading reading)
         {
             PatchPlayer player = Player(patch);
             var m = new Measured { name = patch.name, category = patch.Category, energy = patch.Energy };
@@ -139,6 +147,7 @@ namespace Sonosthesia.Sound.PlayTests
             for (int k = 0; k < PatchPlayer.Macros; k++)
                 if (patch.MacroName(k) != null) named.Add(k);
             if (named.Count < 4) m.failures.Add(Inv($"{named.Count} named macros"));
+            CheckWords(m, patch, reading);
 
             Phrase own = StandardPhrases.ForCategory(m.category);
             PatchRender ownRender = player.Render(own);
@@ -235,11 +244,14 @@ namespace Sonosthesia.Sound.PlayTests
             {
                 if (!player.MacroMoves(k)) m.failures.Add($"macro {k + 1} not routed");
                 PatchRender swept = player.Render(StandardPhrases.P5(k));
-                SoundDescription a = player.Render(own, k, 0f).description, b = player.Render(own, k, 1f).description, s5 = swept.description;
+                PatchWords.Reading atEnds = reading.macros.Find(x => x.macro == k);
+                SoundDescription a = atEnds.rest, b = atEnds.up, s5 = swept.description;
                 double dc = Math.Abs(Math.Log(Math.Max(b.centroidHz, 1) / Math.Max(a.centroidHz, 1), 2));
                 double dm = Math.Abs(b.motion - a.motion), dr = Math.Abs(b.rmsDb - a.rmsDb), dw = Math.Abs(b.width - a.width);
                 double dq = Math.Abs(b.roughness - a.roughness), dl = Math.Abs(b.lowShare - a.lowShare);
-                bool moves = dc >= MacroCentroidOctaves || dm >= MacroMotionOctaves || dr >= MacroRmsDb || dw >= MacroWidthDb || dq >= MacroRoughness || dl >= MacroLowShare;
+                bool moves = dc >= MacroCentroidOctaves || dm >= MacroMotionOctaves || dr >= MacroRmsDb || dw >= MacroWidthDb || dq >= MacroRoughness || dl >= MacroLowShare
+                             // These six do not see a decay or a resonance: a word that moves what it names has moved something.
+                             || (atEnds.IsWord && atEnds.Up >= PatchWords.Moves);
                 m.macros.Add(Inv($"{k + 1} {patch.MacroName(k)}: centroid {dc:F2} oct, motion {dm:F3}, rms {dr:F1} dB, width {dw:F1} dB, roughness {dq:F3}, low {dl:F2}; P5 peak {s5.peakDb:F1} dB, limited {s5.limitedFrames}"));
                 if (!moves) m.failures.Add($"macro {k + 1} ({patch.MacroName(k)}) changes nothing measured");
                 if (s5.peakDb > MaxSweepPeakDb || s5.limitedFrames > 0) m.failures.Add(Inv($"P5.{k + 1} peak {s5.peakDb:F1} dB, limited {s5.limitedFrames}"));
@@ -260,6 +272,28 @@ namespace Sonosthesia.Sound.PlayTests
             return m;
         }
 
+        /// <summary>
+        /// The common words (Virtual Instrument phase 4 plan §5.3, M5): no name twice; <c>brightness</c> and at least two more;
+        /// at 1 each word gives more of what it names, and at -1 the opposite or nothing; and with any macro at -1 the patch is
+        /// healthy, not silent, and as far from clipping as in a sweep.
+        /// </summary>
+        static void CheckWords(Measured m, SynthPatch patch, PatchWords.PatchReading reading)
+        {
+            string twice = SoundWords.FindDuplicate(PatchPlayer.Macros, patch.MacroName);
+            if (twice != null) m.failures.Add($"two macros are named {twice}");
+            if (SoundWords.Find(SoundWords.Brightness, PatchPlayer.Macros, patch.MacroName) < 0) m.failures.Add("no brightness");
+            int others = reading.macros.Count(r => r.IsWord) - 1;
+            if (others < MinOtherWords) m.failures.Add(Inv($"{others} words beside brightness"));
+            foreach (PatchWords.Reading r in reading.macros)
+            {
+                if (r.IsWord && r.Up < PatchWords.Moves) m.failures.Add(Inv($"{r.name} at 1 gives {r.Up:F1} steps of it"));
+                if (r.IsWord && r.Down >= PatchWords.Moves) m.failures.Add(Inv($"{r.name} at -1 gives {r.Down:F1} steps more of it"));
+                SoundDescription d = r.down;
+                if (d.nonFinite > 0 || Math.Abs(d.dc) > MaxDc) m.failures.Add(Inv($"{r.name} at -1: {d.nonFinite} non-finite, dc {d.dc:E1}"));
+                if (d.rmsDb < MinRmsBelowRestDb || d.peakDb > MaxSweepPeakDb || d.limitedFrames > 0) m.failures.Add(Inv($"{r.name} at -1: RMS {d.rmsDb:F1} dB, peak {d.peakDb:F1} dB, limited {d.limitedFrames}"));
+            }
+        }
+
         /// <summary>The normalised descriptors of P1 (plan §5.10): centroid in octaves, attack and release in log time, motion, width, roughness.</summary>
         public static double[] Vector(SoundDescription d) => new[]
         {
@@ -276,7 +310,10 @@ namespace Sonosthesia.Sound.PlayTests
         List<Measured> MeasureAll(string instrument, out List<string> distanceFailures, out string nearest)
         {
             var all = new List<Measured>();
-            foreach (var (_, patch) in FactoryWavetables.FactoryPatches(instrument)) all.Add(Measure(patch));
+            List<PatchWords.PatchReading> readings = PatchWords.Measure(FactoryWavetables.FactoryPatches(instrument).Select(p => p.patch), _set, _samples);
+            Directory.CreateDirectory("Temp/SoundPatches");
+            File.WriteAllLines("Temp/SoundPatches/" + instrument + "-words.txt", readings.SelectMany(PatchWords.Lines));
+            foreach (PatchWords.PatchReading reading in readings) all.Add(Measure(reading.patch, reading));
             distanceFailures = new List<string>();
             nearest = "none";
             double best = double.MaxValue;

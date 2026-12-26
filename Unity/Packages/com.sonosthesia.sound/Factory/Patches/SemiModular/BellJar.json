@@ -235,6 +235,42 @@
    "value": 0.5
   },
   {
+   "id": "Route13Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route13Destination",
+   "value": 18.0
+  },
+  {
+   "id": "Route13Amount",
+   "value": 0.25
+  },
+  {
+   "id": "Route14Source",
+   "value": 24.0
+  },
+  {
+   "id": "Route14Destination",
+   "value": 55.0
+  },
+  {
+   "id": "Route14Amount",
+   "value": 0.12
+  },
+  {
+   "id": "Route15Source",
+   "value": 24.0
+  },
+  {
+   "id": "Route15Destination",
+   "value": 56.0
+  },
+  {
+   "id": "Route15Amount",
+   "value": 0.12
+  },
+  {
    "id": "MasterGainDb",
    "value": -3.4
   }
@@ -287,7 +323,15 @@
   },
   {
    "id": "Macro4Name",
-   "text": "Room"
+   "text": "Space"
+  },
+  {
+   "id": "Macro5Name",
+   "text": "Brightness"
+  },
+  {
+   "id": "Macro6Name",
+   "text": "Ring"
   }
  ],
  "tags": [

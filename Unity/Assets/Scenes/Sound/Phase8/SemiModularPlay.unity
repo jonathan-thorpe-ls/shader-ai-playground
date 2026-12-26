@@ -379,6 +379,12 @@ MonoBehaviour:
       value: 18
     - id: Route18Amount
       value: 0.12
+    - id: Route19Source
+      value: 23
+    - id: Route19Destination
+      value: 56
+    - id: Route19Amount
+      value: 0.3
     - id: MasterGainDb
       value: -15
     instrument: SemiModular
@@ -408,13 +414,15 @@ MonoBehaviour:
     - id: O2
       text: Plate
     - id: Macro1Name
-      text: Dawn
+      text: Brightness
     - id: Macro2Name
       text: Voices
     - id: Macro3Name
       text: Drift
     - id: Macro4Name
-      text: Water
+      text: Space
+    - id: Macro5Name
+      text: Ring
     tags:
     - Pad
     - Calm

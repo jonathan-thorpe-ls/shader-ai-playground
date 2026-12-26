@@ -9,6 +9,7 @@
     "com.sonosthesia.channels.interaction": "2.0.0",
     "com.sonosthesia.json": "2.0.0",
     "com.sonosthesia.pitch": "2.0.0",
-    "com.sonosthesia.sound": "2.0.0"
+    "com.sonosthesia.sound": "2.0.0",
+    "com.sonosthesia.sound.channels": "2.0.0"
   }
 }

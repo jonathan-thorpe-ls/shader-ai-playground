@@ -327,19 +327,19 @@
   },
   {
    "id": "Macro1Name",
-   "text": "Mouth"
+   "text": "Brightness"
   },
   {
    "id": "Macro2Name",
-   "text": "Paper"
+   "text": "Grit"
   },
   {
    "id": "Macro3Name",
-   "text": "Sway"
+   "text": "Motion"
   },
   {
    "id": "Macro4Name",
-   "text": "Hall"
+   "text": "Space"
   }
  ],
  "tags": [

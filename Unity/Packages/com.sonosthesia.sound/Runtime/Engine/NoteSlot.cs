@@ -19,6 +19,8 @@ namespace Sonosthesia.Sound.Engine
         public float velocity;
         public LinearSmoother expressionX, expressionY;
         public AbsoluteValues absolute;
+        /// <summary>The note's own amount of each macro (Virtual Instrument phase 4, M4).</summary>
+        public VoiceMacros macros;
 
         // The fade of a note whose place was taken.
         public bool fading;
@@ -69,9 +71,11 @@ namespace Sonosthesia.Sound.Engine
             hasPending = false;
             id = -1;
             absolute.Reset();
+            macros.Clear();
+            macros.ClearPending();
         }
 
-        /// <summary>A note starts here, with no expression and no absolute value.</summary>
+        /// <summary>A note starts here, with no expression, no absolute value and no amount of a macro.</summary>
         public void Begin(int note, float noteVelocity, long noteAge)
         {
             active = true;
@@ -83,12 +87,13 @@ namespace Sonosthesia.Sound.Engine
             ClearControls();
         }
 
-        /// <summary>No expression and no absolute value, at once.</summary>
+        /// <summary>No expression, no absolute value and no amount of a macro, at once.</summary>
         public void ClearControls()
         {
             expressionX.Reset(0f);
             expressionY.Reset(0f);
             absolute.Clear();
+            macros.Clear();
         }
 
         /// <summary>The sounding note fades out over <see cref="EngineLimits.StealFadeSeconds"/> (phase 3, M11).</summary>
@@ -110,6 +115,7 @@ namespace Sonosthesia.Sound.Engine
             pendingGlideFrom = glideFrom;
             pendingX = pendingY = 0f;
             absolute.ClearPending();
+            macros.ClearPending();
         }
 
         /// <summary>
@@ -127,13 +133,14 @@ namespace Sonosthesia.Sound.Engine
 
         /// <summary>
         /// The note that waited has started, its first sample at <paramref name="frame"/>. It moves to
-        /// the expressions sent to it while it waited; its absolute values are in force at once.
+        /// the expressions sent to it while it waited; its absolute values and macros are in force at once.
         /// </summary>
         public void BeginPending(long frame)
         {
             if (pendingX != 0f) expressionX.SetTarget(pendingX);
             if (pendingY != 0f) expressionY.SetTarget(pendingY);
             absolute.TakePending();
+            macros.TakePending();
             startFrame = frame;
             Emit(VoiceEventKind.Started, frame, id, pendingPitch, velocity);
         }
@@ -170,6 +177,28 @@ namespace Sonosthesia.Sound.Engine
             if (Waits(note))
             {
                 absolute.SetPending(destination, value);
+                matched = true;
+            }
+            return matched;
+        }
+
+        /// <summary>
+        /// Gives the note with this identifier, sounding or waiting, its own amount of a macro, within
+        /// <see cref="VoiceMacros.Limit"/>, over <paramref name="updates"/> control updates. False when no note matches.
+        /// </summary>
+        public bool SetMacro(int note, int macro, float amount, int updates)
+        {
+            if (!math.isfinite(amount)) return false;
+            amount = math.clamp(amount, -VoiceMacros.Limit, VoiceMacros.Limit);
+            bool matched = false;
+            if (Sounds(note))
+            {
+                macros.Set(macro, amount, updates);
+                matched = true;
+            }
+            if (Waits(note))
+            {
+                macros.SetPending(macro, amount);
                 matched = true;
             }
             return matched;

@@ -67,7 +67,7 @@ namespace Sonosthesia.Sound.Unity
     /// voice events, band energies), and what a patch is. Every method is safe to call without an
     /// instance: it sends nothing and returns -1 where a value is expected.
     /// </summary>
-    public abstract class SynthHostBase : MonoBehaviour
+    public abstract partial class SynthHostBase : MonoBehaviour
     {
         [Header("Timing")]
         [Tooltip("Frames between the estimated current engine frame and the frame events are scheduled at. " +
@@ -163,6 +163,7 @@ namespace Sonosthesia.Sound.Unity
             if (captureFrames > 0 || captureBlocks > 0 || captureDelays > 0 || captureMargins > 0)
                 core.capture = SynthCapture.Create(captureFrames, captureBlocks, captureDelays, captureMargins);
             RecordedEvents.Clear();
+            BeginContributions();
             return core;
         }
 

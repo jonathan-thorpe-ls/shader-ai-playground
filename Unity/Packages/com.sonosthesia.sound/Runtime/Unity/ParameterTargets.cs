@@ -69,6 +69,12 @@ namespace Sonosthesia.Sound.Unity
             for (int p = 0; p < _targets.Length; p++) instance[p] = _initial[p] = _targets[p];
         }
 
+        /// <summary>What the instance starts with after all: the targets and what pulls on them.</summary>
+        public unsafe void RememberInitial(float* instance)
+        {
+            for (int p = 0; p < _initial.Length; p++) _initial[p] = instance[p];
+        }
+
         /// <summary>A patch of the targets of every persisted parameter.</summary>
         public SynthPatch Capture(string name, string instrument)
         {

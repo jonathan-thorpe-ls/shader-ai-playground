@@ -234,6 +234,15 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>For tests of the safety stage: the next instance's engine starts with a non-finite state, which the safety stage must reset.</summary>
         public bool PoisonNextInstance { get; set; }
 
+        public override int SharedParameterCount => ResonatorParameters.Count;
+        public override bool TryGetSharedParameter(int parameter, out ParamInfo info)
+        {
+            bool known = (uint)parameter < ResonatorParameters.Count;
+            info = known ? ResonatorParameters.Table[parameter] : default;
+            return known;
+        }
+        public override float GetRest(int parameter) => GetParameterTarget((ResonatorParam)parameter);
+
         void EnsureTargets()
         {
             if (_targets.TryBegin()) SyncTargets();
@@ -253,6 +262,8 @@ namespace Sonosthesia.Sound.Unity
             SyncTargets();
             var control = new ResonatorControl { seed = seed, core = core };
             _targets.BeginInstance(control.initial);
+            ContributeTo(control.initial);
+            _targets.RememberInitial(control.initial);
             for (int p = 0; p < _globalSends.Length; p++) _globalSends[p] = -1;
             control.poison = PoisonNextInstance;
             PoisonNextInstance = false;
@@ -319,6 +330,7 @@ namespace Sonosthesia.Sound.Unity
                 return;
             }
             if (initialPatch == null || !initialPatch.IsResonator) return;
+            RaiseNamesChanged();
             float[] values = initialPatch.ResolveResonator();
             for (int p = 0; p < values.Length; p++)
                 if (_targets.Differs(p, values)) SetParameter((ResonatorParam)p, values[p]);
@@ -334,6 +346,7 @@ namespace Sonosthesia.Sound.Unity
             float[] values = patch.ResolveResonator();
             string patchName = patch.name;
             EnsureTargets();
+            RaiseNamesChanged();
             for (int p = 0; p < ResonatorParameters.Count; p++) SetParameter((ResonatorParam)p, values[p]);
             initialPatch.name = patchName;
             return true;
@@ -356,7 +369,7 @@ namespace Sonosthesia.Sound.Unity
             int p = (int)parameter;
             if (p < 0 || p >= ResonatorParameters.Count) return;
             float v = Target(parameter, value);
-            if (HasInstance) Send(ResonatorEvents.Set(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, v));
+            if (HasInstance) Send(ResonatorEvents.Set(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, WithContribution(p, v)));
             Changed(parameter, v);
         }
 
@@ -378,7 +391,7 @@ namespace Sonosthesia.Sound.Unity
             float v = Target(parameter, value);
             int ramp = StreamRamp(_globalSends[p], frame, false);
             _globalSends[p] = frame;
-            Send(ResonatorEvents.Ramp(frame, parameter, v, ramp));
+            Send(ResonatorEvents.Ramp(frame, parameter, WithContribution(p, v), ramp));
             Changed(parameter, v);
         }
 

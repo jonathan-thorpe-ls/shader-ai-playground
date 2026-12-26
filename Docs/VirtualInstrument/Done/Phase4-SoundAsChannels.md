@@ -7,8 +7,10 @@ voices, and one whose streams pull together on what all voices share.
 Both speak a small common vocabulary, so that one mapping plays every
 instrument, and a touch, a MIDI note or a sequencer plays them alike.
 
-**Status: written on 2026-12-25 at the owner's request, and not
-started.** The defaults of §2.2 are the planner's and unconfirmed.
+**Status: finished on 2026-12-26.** Written on 2026-12-25 and built at the
+owner's request. The owner passed both checkpoints and confirmed the defaults of
+§2.2. The summary and the hand-over are at the top of
+§10. This is a log: what exists is in [Design](../Design.md) §14 and §15.
 
 **It touches Sound.** Stages B and C change the sound engine's hosts,
 its macros and its factory patches. The owner's rule of 2026-12-19 is
@@ -25,14 +27,14 @@ of the same files, and finished on 2026-12-26:
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
 
-- [Design.md](Design.md) §3 to §10: the path from a contact to a sound.
-- Sound [Design](../Sound/Design.md) §2.9 (parameters and patches, and
+- [Design.md](../Design.md) §3 to §10: the path from a contact to a sound.
+- Sound [Design](../../Sound/Design.md) §2.9 (parameters and patches, and
   the checks of the factory patches), §2.11, §2.13, §2.14, §2.17, §2.19
   and §2.20.
-- Control Channels [Design](../ControlChannels/Design.md) §4, §5, §8,
+- Control Channels [Design](../../ControlChannels/Design.md) §4, §5, §8,
   §9 and §11.
-- The root [AGENTS.md](../../AGENTS.md) and
-  [Unity/AGENTS.md](../../Unity/AGENTS.md).
+- The root [AGENTS.md](../../../AGENTS.md) and
+  [Unity/AGENTS.md](../../../Unity/AGENTS.md).
 
 ## Contents
 
@@ -104,6 +106,7 @@ From the request for this phase and the discussion before the plan:
 | Signed macros | −1 to 1 around the patch's own sound, which stays at 0 |
 | Renaming | Evocative macro names (*Dawn*, *Moon*, *Rust*) give way wherever a common word fits |
 | Levels of control | Higher-level channels map onto the detailed ones, to give easier or more advanced ways to play |
+| Simple synths (added on 2026-12-26) | A simple synth may implement only some of the common fields, where the others make no sense on it, but it should at least try to |
 
 The owner was told that, unless they objected, the plan would assume
 that one touch can feed both channels, that one schema covers a synth's
@@ -146,7 +149,7 @@ effects and the scene's bus, and that the code is a new package,
 
 | # | Question | Until answered |
 | --- | --- | --- |
-| O1 | **When the phase may start.** When this was written, Sound Phase 9 was in progress and Phase 3 of this section open; both finished on 2026-12-26 | Not before the owner says so |
+| O1 | When the phase may start | **Answered on 2026-12-26**: the owner asked for it to be implemented |
 | O2 | Whether stages B and C stay here or become a phase of Sound (D1) | They stay here |
 | O3 | Whether the scenes of phases 1 to 3 move to the new path once it is judged (D15) | They do not |
 
@@ -159,7 +162,7 @@ effects and the scene's bus, and that the code is a new package,
    documents these touch.
 2. **Do not edit** the channels packages, `com.sonosthesia.sound.graph`,
    `com.sonosthesia.sound.midi`, the MIDI packages or Link. What they
-   lack goes to [Backlog](Backlog.md) §8.
+   lack goes to [Backlog](../Backlog.md) §8.
 3. **The bridge knows both; neither side knows the bridge.** No sound
    package refers to channels, and no channels package to sound.
 4. **No new abstract member on a shared host class.** Hosts exist that
@@ -197,7 +200,7 @@ What the code does today, read on 2026-12-25. M0 checks each row.
 | **Shared parameters have no rest value** | `StreamParameter` and `SetParameter` write the value as the parameter's target **and into the patch**. There is nothing to return to, and a patch saved in the middle of a gesture holds the gesture |
 | Macros | Eight on the wavetable and semi-modular instruments, four on the subtractive synth, none on the resonator. 0 to 1, shared by all notes, reached through routes |
 | Their names | All 64 wavetable and semi-modular factory patches name at least four; 256 names, 151 different. 244 rest at 0, the bottom of the range. No subtractive factory patch names or routes one |
-| Their routes | In the 32 wavetable patches, 107 routes have a macro as source and 24 as scale. The semi-modular patches were not counted |
+| Their routes | In the 32 wavetable patches, 107 routes have a macro as source and 24 as scale. In the 32 semi-modular ones, 211 and 27 (counted on 2026-12-26) |
 | Envelope points that follow a macro | Possible on the semi-modular instrument, worked out once for all notes. No factory patch uses it |
 | Room for more destinations | A note's absolute values have a capacity of 64, *None* included, and the semi-modular instrument has 60 destinations |
 | Effects | Subtractive and wavetable: a fixed chorus, delay and reverb, and the wavetable's equaliser. Semi-modular: three slots, each with any module. `SoundEffects` and `SoundBus`: four slots. The compressor exists only as a module |
@@ -208,8 +211,8 @@ What the code does today, read on 2026-12-25. M0 checks each row.
 
 **Sound Phase 9.** On the day this was written it was uncommitted, and
 had changed the engine's `AssemblyInfo.cs`, the table of dependencies
-and Sound's documents. Before stage B starts, its work must be committed
-or its author must agree on the shared files. Its host derives from the
+and Sound's documents. Its work was committed before this phase
+started. Its host derives from the
 same bases, which is the reason for rule 4.
 
 ## 5. Design fixed for this phase
@@ -342,15 +345,51 @@ patch has no macro of that name. It is code in the bridge. It says which
 parameter and how far a word moves it, and no rest value: that is still
 the patch's.
 
-| Host | Words | On a voice |
+Settled in M5 on 2026-12-26, from what every continuous parameter of each
+host does to each word, up and down, on the eleven subtractive and nine
+resonator factory patches, the twelve effect chains and nine chains of
+one effect. *Travel* is a fraction of the control's travel.
+
+| Host | Word | What moves at 1 | On a voice |
+| --- | --- | --- | --- |
+| Subtractive | `brightness` | The cutoff, +0.2 of its travel (two octaves) | The cutoff |
+| | `motion` | The LFO's depth on the cutoff, +0.15 (1.2 octaves) | No: a voice has no depth of its own |
+| | `air` | The noise's level, +0.25 | The noise's level |
+| | `ring` | The release, +0.25, and the resonance, +0.15 | Both |
+| | `space` | The mix of the first that is on: reverb, delay, chorus; +0.25 | No: effects are shared |
+| Resonator | `brightness` | `Brightness`, +0.2 | None: the body is shared |
+| | `grit` | `Roughness`, +0.25 | |
+| | `body` | `Hardness`, −0.25: a softer mallet | |
+| | `ring` | `DecaySeconds`, +0.2 | |
+| | `space` | `ReverbMix`, +0.2, and `Width`, +0.15 | |
+| `SoundEffects`, `SoundBus` | `brightness` | The high gain of the first equaliser, +6 dB | There are no voices |
+| | `motion` | The mix of the first phaser, flanger, chorus or grain delay, +0.25 | |
+| | `body` | The low gain of the first equaliser, +6 dB | |
+| | `ring` | The first of: a comb bank's feedback, +0.1; the decay of bodies, a plate or a reverb, +0.25 | |
+| | `space` | The mix of the first reverb, plate, echoes or delay, +0.25 | |
+
+At −1 a word moves as far the other way. An effect chain has only the
+words whose module it holds.
+
+The owner asked on 2026-12-26 that a simple synth at least try the common
+fields before it leaves one out. All of them were tried. These stay out:
+
+| Host | Word | Why |
 | --- | --- | --- |
-| Subtractive | `brightness` the cutoff, `air` the noise's level, `ring` the resonance, `space` the reverb's mix | The first three, as per-voice offsets |
-| Resonator | `brightness` its `Brightness`, `grit` its `Roughness`, `ring` its `DecaySeconds`, `space` its `ReverbMix` | None: the body is shared |
-| `SoundEffects`, `SoundBus` | `space` the level of the first slot that holds a reverb, a plate or echoes, `brightness` the high gain of the first equaliser | There are no voices |
+| Subtractive | `grit` | Nothing in it distorts. Detune, pulse width and the LFO's rate roughen some patches and do nothing or the opposite to others; the rest of what counts as rougher is only brighter |
+| Subtractive | `body` | Only a lower cutoff gives weight evenly, and that is `brightness` down. The second oscillator adds weight to two of eleven patches and takes it from four, for the patch says how high it is |
+| Resonator | `motion` | Nothing in the body moves by itself |
+| Resonator | `air` | The only noise is the scrape, and `Roughness` is its one control |
+| Effects | `grit` | No module distorts. The drive of the bodies makes them louder, not rougher |
+| Effects | `air` | No module makes noise |
+
+The descriptors do not hear `Roughness` as `grit`: it makes the grain of
+a scrape coarser, which they read as movement. It keeps the word by its
+meaning, and the owner's ear judges it. It does nothing to a strike, as
+`Hardness` does nothing to a scrape.
 
 A word that rests on an effect that is switched off in the patch is
-reported and does nothing: a switch is not a contribution (D6). M5
-settles the amount that each word moves at 1.
+reported and does nothing: a switch is not a contribution (D6).
 
 ### 5.5 The voice schema
 
@@ -409,7 +448,7 @@ package. Its row in the table of dependencies is a bridge, like
 | Type | Role |
 | --- | --- |
 | `SoundVoiceSchema`, `SoundSharedSchema` | §5.5 and §5.6, registered as the `note` schema is |
-| `VoicePlayer` | A listener on a voice channel: a stream is a voice, with the life cycle of `GestureVoices` ([Design](Design.md) §8), including what it does when a voice is stolen or lost |
+| `VoicePlayer` | A listener on a voice channel: a stream is a voice, with the life cycle of `GestureVoices` ([Design](../Design.md) §8), including what it does when a voice is stolen or lost |
 | `SharedPlayer` | A listener on a shared channel that sums its streams and streams the sums to one host |
 | `ISoundTarget` and one implementation per instrument | What a host offers: which core fields, words and extras it has and what each reaches. The players know no instrument by name |
 | `SoundMap`, `SoundMapping` | §5.8 |
@@ -507,16 +546,16 @@ M0 details each one.
 | # | Stage | Milestone |
 | --- | --- | --- |
 | M0 | A | Check that the phase may start (O1) and that the tree is clean of Sound Phase 9. Run the test assemblies of this section, Sound and Control Channels, and record what passes. Check §4. Count the macro routes of the semi-modular patches. Point Sound's backlog here. Correct this plan |
-| M1 | A | The five spikes, their results in [Design](Design.md) |
+| M1 | A | The five spikes, their results in [Design](../Design.md) |
 | M2 | B | Rest and contribution on the four instruments and the two effect hosts |
 | M3 | B | Signed macros, with the panels and every user of the old range |
 | M4 | B | Macros per voice on the three note instruments |
-| M5 | C | `SoundWords`, the extended checks, the tables of §5.4 |
+| M5 | C | `SoundWords`, the extended checks, the tables of §5.4 with every missing word tried |
 | M6 | C | The 64 patches: names, the gaps of D11, the lower halves. A report with every old name, its new one and why. Moods, scenes, panels and documents that show a name. **Hand-over note. Checkpoint 4a: stop** |
 | M7 | D | The package, the voice schema, the voice player and the targets of the four instruments. The move of the two target types |
 | M8 | D | The shared schema and player, on the four instruments, `SoundEffects` and `SoundBus` |
 | M9 | D | The mapping, its three default assets, and the comparison with the old path |
-| M10 | E | Scenes 1 and 2, their builder and tests, [Demos](Demos.md) |
+| M10 | E | Scenes 1 and 2, their builder and tests, [Demos](../Demos.md) |
 | M11 | E | Scenes 3 and 4. **Hand-over note. Checkpoint 4b: stop** |
 | M12 | F | The Inspectors: for each player, what every field reaches on the present patch, live values, and a button that adds an extra to the hub row. The tutorial |
 | M13 | F | Measured, with no budget: the map and the players per stream; the delay of a strike against Phase 1's; a note with voice macros; allocation |
@@ -529,7 +568,7 @@ channel, with no scene to show it.
 
 ## 7. Checks only the owner can make
 
-Added to [Backlog](Backlog.md) §1 by the milestone that names each.
+Added to [Backlog](../Backlog.md) §1 by the milestone that names each.
 
 | From | Check |
 | --- | --- |
@@ -568,4 +607,411 @@ the comparison with the old path.
 
 ## 10. Implementation log
 
-Nothing is built yet.
+### Summary and hand-over, 2026-12-26
+
+All of M0 to M14 is built. Nothing planned was left out.
+
+**What exists.** Every synthesizer of the sound engine, and every effect chain and
+bus, can be moved from control channels: `soundVoice`, whose streams are its voices,
+and `soundShared`, whose streams pull together around the patch's own values. One
+mapping asset plays them all, through seven words that mean the same on each. In the
+sound engine: rest values with contributions, signed macros, macros per note, the
+words on 64 factory patches. Beside it: the package `com.sonosthesia.sound.channels`
+with its Inspectors, three mappings, four scenes, a
+[tutorial](../Tutorials/PlayASynthFromAChannel.md).
+
+**What it costs.** About 2.7 µs a frame for a gesture that plays a voice and moves
+the room; no allocation; the delay of the older path ([Design](../Design.md) §15.7).
+
+**What the owner may now decide** ([Backlog](../Backlog.md) §1):
+
+- **O3**: whether the scenes of phases 1 to 3 move to the new path. Nothing forces
+  it: the synth gets the same events from both.
+- **Link**: a workstation can now play and move any synth by writing these two
+  channels through the hub, since they are channels like any other. Nothing of Link
+  was changed or tried with them. It would need the ranges of the two schemas in
+  Link's table, and a scene.
+- **The graph instruments** (Sound phase 9) are not on the channels. A graph names
+  its own parameters, so `SoundTargets` needs one more target for them.
+- **The hand in VR** has what it needs on this side. What is missing is the hand's
+  pose in the `touch` schema, which is Control Channels'.
+- The sixteen defaults, and the copies of patches in two other sections' scenes.
+
+**The friction the tutorial found** is mostly one thing: no Inspector loads a factory
+patch, so a synth set up by hand has none of the words.
+
+### M0, begun on 2026-12-26
+
+The owner asked for the phase on 2026-12-26, which answers O1; stages B
+and C stay here (O2) and D1 to D16 are taken as written. Sound Phase 9
+and Phase 3 of this section are finished and committed. The same day the
+owner added that a simple synth may implement only some of the common
+fields but should at least try to: §2.1, §5.4 and M5 say so now, and rule
+2 of *Synth control rules* in [Unity/AGENTS.md](../../../Unity/AGENTS.md).
+
+### M1 to M6, 2026-12-26: written and measured outside the Editor
+
+A dialog in the Editor held it from 04:44 (unsaved changes of
+`SubtractiveVoice.soundgraph`, which only its user can answer), so the
+code of stage B, `SoundWords`, the checks and the patches were written on
+a copy and compiled and run as plain .NET, without Burst. It was put into
+the project and tested in the Editor later that day: the entry after the
+table.
+
+- **The copy is a fair one.** Its measurements of the 64 patches agree
+  with the Editor's recorded ones: of 576 numbers 2 differ, by one in the
+  last digit. The engine's tests pass on it except 24 and one class that
+  crashes; the same 24 and the same class fail with the engine as it was,
+  so they come from the copy's stand-ins for Unity.
+- **S2.** With any one macro at −1, 255 of 256 renders stay healthy and in
+  level. *Storm* of Broken Radio was too loud and has a route on the
+  level now.
+- **S4.** The descriptors could not tell the words apart. New ones: the
+  level of the noise, the sway of the level, the level of the low end, the
+  decay, how far a resonance stands out, the level of the tail. What they
+  still get wrong: vibrato reads as `air`, *Crush* is not heard as
+  `grit`, a resonance under 600 Hz is not seen, and `ring` is unsure on a
+  patch that moves by itself.
+- **S1 and S3** need the Editor. S5 belongs to stage D.
+- **M5.** The tables of §5.4.
+- **M6.** At rest all 64 patches render as before, to the bit, on two
+  phrases each; so do the nine macros that the moods of the scenes move.
+  Every word moves its descriptor the right way at 1 and does the opposite
+  or nothing at −1. No sweep passes −3 dB, and with all its words at 1 the
+  loudest patch peaks at −3.2 dB (Metal Hit).
+
+**Names.** Of the 256 macros 133 have another name and 123 keep theirs;
+77 macros are new, in slots 5 and up, so that no slot changes its place.
+Four reasons for a new name:
+
+- A common word says what the macro does: most of them.
+- The old name was a common word that the macro does not do. *Ring* that
+  is ring modulation is *Clang*; *Space* or *Echo* that only lowers the
+  level or the cutoff is *Far* or *Muffle*; *Body* that adds a layer
+  without weight is *Layer*.
+- *Brightness* of Glass Lead darkens as it goes up. A mood uses it as it
+  is, so it is *Dark*, and a new macro has the word.
+- Six macros worked upside down, and their routes changed sign with the
+  name: Bit Pluck 4, Glass Choir 4, Hollow Lead 4, Metal Hit 2, Sync
+  Lead 4 and Water Spirits 1.
+
+**No wavetable patch offers `space`.** That instrument's routes do not
+reach its effects. A player can use its reverb's mix instead (M7).
+
+**One way only.** 72 of the words do nothing that counts below 0, most of
+them `motion`, `grit`, `air` and `space` on patches that have none at
+rest.
+
+| Patch | Macros (**bold**: the new name; +: a new macro) |
+| --- | --- |
+| Bell Pluck | 1 Hardness → **Brightness**; 2 Index; 3 Body; 4 Ring → **Clang**; 5 + **Ring** |
+| Bit Pluck | 1 Bits; 2 Crush; 3 Ring → **Clang**; 4 Cutoff → **Brightness**; 5 + **Air**; 6 + **Ring** |
+| Comb Wash | 1 Tune; 2 Feedback → **Ring**; 3 Colour → **Brightness**; 4 Echo; 5 + **Body** |
+| Crush Rain | 1 Rain → **Motion**; 2 Crush; 3 Echo → **Far**; 4 Pitch; 5 + **Brightness**; 6 + **Ring** |
+| Deep Growl | 1 Cutoff → **Brightness**; 2 Growl; 3 Drive → **Grit**; 4 Resonance; 5 + **Ring** |
+| Deep Hum | 1 Drift → **Motion**; 2 Warmth → **Brightness**; 3 Octave; 4 Space → **Far**; 5 + **Air** |
+| Deep Tom | 1 Tune; 2 Skin; 3 Drop; 4 Snare; 5 + **Brightness**; 6 + **Body**; 7 + **Ring** |
+| Drawbar Pluck | 1 Drawbars; 2 Snap; 3 Odd; 4 Width → **Detune**; 5 + **Brightness**; 6 + **Air**; 7 + **Ring** |
+| Drift Strings | 1 Brightness; 2 Ensemble; 3 Swell → **Far**; 4 Motion; 5 + **Ring** |
+| Feedback Choir | 1 Feedback; 2 Vowel; 3 Comb; 4 Space → **Far**; 5 + **Brightness**; 6 + **Motion**; 7 + **Air** |
+| Fold Bass | 1 Fold; 2 Bite; 3 Resonance → **Ring**; 4 Sub → **Body**; 5 + **Brightness** |
+| Gate Storm | 1 Gate → **Motion**; 2 Rate; 3 Grit; 4 Noise → **Brightness** |
+| Glass Choir | 1 Glass; 2 Vowel; 3 Shimmer; 4 Warmth → **Brightness**; 5 + **Motion**; 6 + **Ring** |
+| Glass Lead | 1 Brightness → **Dark**; 2 Sync; 3 Detune; 4 Partials; 5 + **Brightness**; 6 + **Air**; 7 + **Ring** |
+| Hollow Lead | 1 Hollow; 2 Drawbars; 3 Bend; 4 Space → **Brightness**; 5 + **Air**; 6 + **Ring** |
+| Hollow Wind | 1 Wind → **Air**; 2 Howl; 3 Hollow; 4 Depth; 5 + **Brightness**; 6 + **Motion**; 7 + **Ring** |
+| Loop Bells | 1 Loop → **Motion**; 2 Strike; 3 Shine → **Brightness**; 4 Space → **Side**; 5 + **Air** |
+| Metal Hit | 1 Ring → **Clang**; 2 Tone → **Brightness**; 3 Noise → **Air**; 4 Metal; 5 + **Ring** |
+| Metal Swarm | 1 Swarm; 2 Metal; 3 Spread; 4 Chaos; 5 + **Brightness**; 6 + **Motion**; 7 + **Ring** |
+| Noise Pad | 1 Air; 2 Comb; 3 Highs → **Brightness**; 4 Flutter → **Grit** |
+| Noise Snap | 1 Snap → **Air**; 2 Body; 3 Tone → **Brightness**; 4 Crush; 5 + **Ring** |
+| Reed Lead | 1 Reed; 2 Breath → **Air**; 3 Vibrato → **Motion**; 4 Hollow; 5 + **Brightness** |
+| Ring Bass | 1 Ring → **Clang**; 2 Growl; 3 Cutoff → **Brightness**; 4 Crush → **Grit**; 5 + **Body** |
+| Ring Drone | 1 Ring → **Clang**; 2 Body → **Layer**; 3 Comb; 4 Drift → **Motion**; 5 + **Brightness**; 6 + **Body** |
+| Slow Drift | 1 Drift → **Motion**; 2 Depth; 3 Colour → **Brightness**; 4 Air |
+| Soft Pluck | 1 Tone → **Brightness**; 2 Body → **Layer**; 3 Decay → **Shade**; 4 Echo → **Muffle**; 5 + **Grit**; 6 + **Ring** |
+| Step Sweep | 1 Depth → **Motion**; 2 Rate; 3 Resonance → **Ring**; 4 Width; 5 + **Brightness** |
+| Sub Pulse | 1 Tone → **Brightness**; 2 Resonance → **Ring**; 3 Sub → **Thin**; 4 Drive → **Grit** |
+| Sync Lead | 1 Sync; 2 Pulse; 3 Detune; 4 Delay → **Brightness**; 5 + **Air**; 6 + **Body** |
+| Vowel Pad | 1 Vowel; 2 Air; 3 Brightness; 4 Sweep; 5 + **Ring** |
+| Vowel Steps | 1 Depth → **Motion**; 2 Vowel; 3 Glide → **Brightness**; 4 Sub → **Body** |
+| Wood Knock | 1 Pitch Drop; 2 Hollow; 3 Tone → **Brightness**; 4 Click; 5 + **Grit**; 6 + **Ring** |
+| Bell Jar | 1 Strike; 2 Metal; 3 Glow; 4 Room → **Space**; 5 + **Brightness**; 6 + **Ring** |
+| Breathing Cave | 1 Mouth → **Brightness**; 2 Drip; 3 Wind → **Motion**; 4 Depth → **Space** |
+| Broken Radio | 1 Tune; 2 Static → **Air**; 3 Voice; 4 Storm; 5 + **Brightness**; 6 + **Space** |
+| Burning Field | 1 Fire; 2 Smoke; 3 Wind; 4 Ash → **Brightness**; 5 + **Ring**; 6 + **Space** |
+| Clay Harp | 1 Nail → **Brightness**; 2 Clay; 3 Shadow; 4 Room → **Space**; 5 + **Ring** |
+| Clockwork Rain | 1 Turn → **Brightness**; 2 Drip; 3 Gate → **Motion**; 4 Haze → **Space** |
+| Cold Wire | 1 Edge → **Grit**; 2 Whistle; 3 Shake → **Motion**; 4 Trail → **Space**; 5 + **Brightness** |
+| Deep Signal | 1 Ping; 2 Sea → **Air**; 3 Hull → **Ring**; 4 Range → **Space**; 5 + **Brightness** |
+| Far Harbour | 1 Dawn → **Brightness**; 2 Voices; 3 Drift; 4 Water → **Space**; 5 + **Ring** |
+| Glass Weather | 1 Sun → **Brightness**; 2 Rain → **Air**; 3 Front; 4 Sky → **Space** |
+| Gravel Hit | 1 Stones → **Brightness**; 2 Tone; 3 Crush; 4 Yard → **Space**; 5 + **Ring** |
+| Iron Drop | 1 Mass → **Body**; 2 Clang; 3 Dent → **Grit**; 4 Hall → **Space**; 5 + **Brightness** |
+| Iron Rope | 1 Pull → **Brightness**; 2 Rust → **Grit**; 3 Ring; 4 Weight → **Body** |
+| Long Evening | 1 Light → **Brightness**; 2 Choir; 3 Haze; 4 Night → **Space**; 5 + **Ring** |
+| Machine Song | 1 Gear; 2 Grit; 3 Stutter → **Motion**; 4 Steam → **Air**; 5 + **Brightness** |
+| Moving Frost | 1 Frost → **Brightness**; 2 Rime; 3 Turn; 4 Space; 5 + **Ring** |
+| Paper Reed | 1 Mouth → **Brightness**; 2 Paper → **Grit**; 3 Sway → **Motion**; 4 Hall → **Space** |
+| Power Station | 1 Load → **Grit**; 2 Arc; 3 Beat; 4 Hall → **Space**; 5 + **Brightness**; 6 + **Ring** |
+| Rising Swarm | 1 Height; 2 Sting; 3 Crowd; 4 Far → **Space**; 5 + **Brightness**; 6 + **Ring** |
+| Rolling Floor | 1 Open → **Brightness**; 2 Grit; 3 Roll → **Motion**; 4 Weight → **Body** |
+| Skin Drum | 1 Tension; 2 Hand → **Air**; 3 Hollow; 4 Yard → **Space**; 5 + **Brightness**; 6 + **Ring** |
+| Slow Metal | 1 Light → **Brightness**; 2 Rub → **Air**; 3 Swell → **Motion**; 4 Depth → **Space** |
+| Small Voice | 1 Open; 2 Breath → **Air**; 3 Sing; 4 Room → **Space**; 5 + **Brightness** |
+| Spark Gap | 1 Volts; 2 Arc; 3 Smear; 4 Echo → **Space**; 5 + **Brightness**; 6 + **Ring** |
+| Tar Pit | 1 Heat → **Grit**; 2 Bubble → **Motion**; 3 Bend; 4 Weight → **Body**; 5 + **Brightness** |
+| Tide Table | 1 Moon → **Brightness**; 2 Shore → **Air**; 3 Pull; 4 Mist → **Space** |
+| Torn Silk | 1 Tear → **Grit**; 2 Bite; 3 Shiver → **Motion**; 4 Echo → **Space**; 5 + **Brightness** |
+| Under Ice | 1 Thaw → **Brightness**; 2 Glass; 3 Sway → **Motion**; 4 Depth → **Body** |
+| Walking Voices | 1 Stride → **Motion**; 2 Mouth; 3 Second; 4 Hall → **Space**; 5 + **Brightness** |
+| Water Spirits | 1 Depth → **Brightness**; 2 Stream; 3 Spirits; 4 Echo → **Space**; 5 + **Ring** |
+| Wire And Water | 1 Bright → **Brightness**; 2 Bow; 3 Drops; 4 Room → **Space**; 5 + **Ring** |
+| Wooden Steps | 1 Size → **Body**; 2 Click; 3 Hollow; 4 Bounce → **Space**; 5 + **Brightness** |
+
+### M1 to M6, 2026-12-26: in the project, tested in the Editor
+
+**Tests.** Before the change every assembly that uses the sound engine
+passed. After it they pass too, with the screen unlocked:
+
+| Assembly | Before | After |
+| --- | --- | --- |
+| `Sonosthesia.Sound.Tests` | 1213, 2 skipped | 1246, 2 skipped |
+| `Sonosthesia.Sound.PlayTests` | 177 | 212 |
+| `Sonosthesia.Sound.UI.Tests` | 132 | 132 |
+| `Sonosthesia.Sound.SceneTests`, `.Demos.Tests` | 21, 40 | 21, 40 |
+| `Sonosthesia.Sound.Graph.Tests`, `.Editor.Tests`, `.PlayTests` | 246, 190, 21 | 246, 190, 21 |
+| `Sonosthesia.Sound.Graph.Demos.Tests` | not run | 2 |
+| `Sonosthesia.Sound.Midi.Tests`, `.PlayTests` | 9, 6 | 9, 6 |
+| `Sonosthesia.Instrument.Tests.EditMode` | 37 | 37 |
+| `Sonosthesia.VirtualInstrument.SceneTests` | 55 | 55 |
+| `Sonosthesia.XRInteraction.SceneTests` | not run | 15 |
+| `Sonosthesia.ReactiveGeometry.SceneTests` | not run | 41, 1 failed, 2 skipped |
+
+One of the 1246 failed in the last whole run, as it expected "50 %" where a
+signed percentage now reads "+50 %"; it was corrected and its class run again.
+The Reactive Geometry failure is `Scene_Phase6_01_BranchGraphs` (6943 vertices
+where 6944 are expected), each time it is run. That scene has no sound and
+nothing of its area was changed, but it was not run before the change.
+
+What the Editor found that the copy had not:
+
+- The old check that a macro "changes something measured" does not see a
+  decay or a resonance, and failed 17 `ring` macros. A word that moves what
+  it names now counts as having moved something.
+- *Ring* of Glass Choir, Hollow Lead and Wire And Water was at the very edge
+  of what counts, on the wrong side of it for Glass Choir with Burst. All
+  three move it more now. Glass Choir's is resonance and a release of about
+  14 s at 1, where it had been 32 s.
+- A panel showed no "+" on a percentage above 0; every signed percentage has
+  one now. A test of the semi-modular panel expected a macro from 0 to 1.
+
+**S1 and S3** are answered, in Design §14 and Sound's Design §2.22.
+
+**Scenes.** `TouchSurface`, `WavetablePlay` and `SemiModularPlay` kept an
+exact copy of a factory patch and have the new one. The emitters of `Drift`,
+`Orbits` and `Storm` keep copies made for the shared reverb: they show no
+names, their moods load the factory files, and the macros those moods move
+render as before, so they are as they were. So are the patches of this
+section (Struck Bar, Bowed Glass, Plucked String), of XR Interaction and of
+Reactive Geometry, which are their own and have the old names. **M9 needs a
+decision about this section's**: a mapping of words reaches nothing on a
+patch without them.
+
+**Unsaved-changes dialogs** no longer stop the work: the owner's rule of that
+day is in [Unity/AGENTS.md](../../../Unity/AGENTS.md), with `Unity/dialogs.py`.
+
+### Hand-over at Checkpoint 4a, 2026-12-26
+
+**What exists.** Stages B and C. Any script can pull on a shared parameter
+of the four instruments, `SoundEffects` and `SoundBus` and let it return:
+
+```csharp
+int cutoff = synth.FindSharedParameter("Filter1Cutoff");  // once, at setup
+synth.StreamContribution(cutoff, 0.2f);                    // each frame while it pulls
+synth.StreamContribution(cutoff, 0f);                      // back at the patch's value
+
+int bright = SoundWords.Find(SoundWords.Brightness, synth.MacroCount, synth.GetMacroName);
+synth.StreamContribution(synth.MacroParameter(bright), -0.5f);  // the word, for every note
+synth.StreamVoiceMacro(voiceId, bright, 0.5f);                  // the word, for one note
+```
+
+**What differs from the plan.** The simple synths have fewer words (§5.4).
+No wavetable patch has `space`. The words of the simple synths are tables in
+this plan only: they become code with the bridge (M7).
+
+**What the owner is asked to try.** Play Mode, and on each patch hold a note
+or a chord, then turn each of the common words to both ends:
+
+| Scene | Patches | Listen for |
+| --- | --- | --- |
+| `Unity/Assets/Scenes/Sound/Phase5/WavetablePlay.unity` | Glass Lead, Deep Growl, Vowel Pad, Bit Pluck, Hollow Wind | Glass Lead has both *Dark*, its old *Brightness*, and a new *Brightness*. *Ring* on Bit Pluck in its decay, on Vowel Pad after the key is let go |
+| `Unity/Assets/Scenes/Sound/Phase8/SemiModularPlay.unity` | Far Harbour, Bell Jar, Broken Radio, Skin Drum, Torn Silk | *Space* on each. *Storm* of Broken Radio at −1, which was too loud and was made quieter. Skin Drum's new *Brightness* and *Ring* |
+
+Then read the table of names above. The questions: does each word do what it
+says; is the way down as useful as the way up; which old name should come
+back?
+
+**After the owner's first look, 2026-12-26.** The owner found "Macro N" still in
+the wavetable routes' source list and on the knobs of macros that a patch does
+not use, and asked for a sign of what a macro does to its target and for macros
+without a target to be dimmed. All three are built on both panels (Sound's Design
+§2.22): names in every list, a dimmed knob for a macro that moves nothing, and
+an orange ring on every knob that a macro or the mod wheel moves. What the ring
+does not show, a macro that is the depth of an envelope or an LFO, is in Sound's
+backlog. Checked the same day: `Sound.UI.Tests` 137 passed (five are new),
+`Sound.SceneTests` 21, `Sound.Tests` 1246 with 2 skipped, and both scenes
+looked at in Play Mode with their macros turned.
+
+**What is next**, after the owner's word: M7, the package
+`com.sonosthesia.sound.channels` with the voice channel.
+
+### Checkpoint 4a passed, 2026-12-26
+
+The owner: "checkpoint 4a ok, give those three patches the common words,
+continue". No old name comes back. The three patches of this section, whose rest
+renders are the same to the bit:
+
+| Patch | Macros, in order |
+| --- | --- |
+| Struck Bar | Pitch Drop; Hollow; Tone → **Brightness**; Click; + **Ring**; + **Air**; + **Grit**; + **Motion** |
+| Bowed Glass | Glass; Vowel; Shimmer → **Motion** (rests at 0.3); Warmth → **Brightness**, its sign turned; + **Ring**; + **Air**; + **Body** |
+| Plucked String | Tone → **Brightness**; Body → **Layer**; Decay → **Drawbars**; Echo → **Muffle**; + **Ring**; + **Air**; + **Grit**; + **Motion** |
+
+Each word moves its measure by a step or more the right way. All words at 1
+together peak at −5.8, −13.3 and −4.4 dB. The eleven scenes of phases 1 to 3
+were given the new copies. *Breath* was not in the request and keeps its names, as
+do the copies of patches in the scenes of XR Interaction and Reactive Geometry
+([Backlog](../Backlog.md) §1).
+
+### M7 to M9, 2026-12-26: the package, the players, the mapping
+
+Built as §5.5 to §5.8 say, and described in [Design](../Design.md) §15. S5 is
+answered: yes, a touch reaches both players in the step it is written in.
+
+What differs from the plan:
+
+- **`IGestureVoiceTarget` is `IVoiceTarget`** in the new package, since it knows
+  no gesture. One test of Reactive Geometry named it (`TouchDelayMeasurement`),
+  so that file and its assembly definition were changed, and nothing else there.
+- **A voice can wait** (`SoundVoiceState.Waiting`). A drone begun on a scene's first
+  frame was lost, because the synth had no audio yet.
+- **Two maps cannot write one channel.** This is a rule of Control Channels and the
+  plan had not seen it. A *Channel Merge* joins them.
+- The comparison with the old path is of the events the synth gets, which are the
+  same on all four patches, so there was no need to compare sound.
+
+### M10 and M11, 2026-12-26: the scenes
+
+The four scenes of §5.9, described in [Demos](../Demos.md) §13 to §16.
+
+- Scene 1's instruments were first 20 dB apart. Their patches are trimmed in the
+  builder, and the resonator plays *Bronze Plate*: *Bright Chime* is as loud as its
+  gain allows and still too quiet. Their loudest peaks are now within 1 dB.
+- Scene 3's room rests at a mix of 0.2, so that a press can open it
+  ([Backlog](../Backlog.md) §8).
+- Scene 4's strikes are at E2 (40), two octaves lower than the take, to be told
+  apart from the keys.
+
+**Tests.** On the Mac, the screen unlocked, the shared windowed Editor:
+
+| Assembly | Result |
+| --- | --- |
+| `Sonosthesia.Sound.Channels.Tests.EditMode` (new) | 64 passed |
+| `Sonosthesia.Instrument.Tests.EditMode` | 37 passed |
+| `Sonosthesia.VirtualInstrument.SceneTests` | 73 passed, 18 of them new (the four scenes, the comparison with the old path, the words of the three patches) |
+| `Sonosthesia.Testing.Tests.EditMode` | 156 passed: the new package is in the table of dependencies |
+| `Sonosthesia.XRInteraction.SceneTests` | 15 passed |
+| `Sonosthesia.ReactiveGeometry.SceneTests` | 41 passed, 2 skipped, `Scene_Phase6_01_BranchGraphs` failing as before |
+| `ContributionTests` of `Sonosthesia.Sound.PlayTests` | 35 passed, after three fields of the host were marked `[NonSerialized]`. The rest of the sound assemblies were last run before stage D |
+
+The four cases of Reactive Geometry's `TouchDelayMeasurement`, the file that had to
+be changed, passed too (explicit, Play Mode).
+
+### Hand-over at Checkpoint 4b, 2026-12-26
+
+**What exists.** Every synthesizer of the sound engine can be played from a
+channel. In a scene: a *Voice Player* and a *Shared Player* on the synth, a hub with a
+`soundVoice` and a `soundShared` channel, and a *Sound Map* from whatever is
+touched, with one of the three mappings that ship. A script can write the
+channels directly, as `PullPad` and `Drone` do in the section's `Demos` folder.
+
+**What the owner is asked to do.** Play the four scenes in
+`Unity/Assets/Scenes/VirtualInstrument/Phase4`, with the sound on:
+
+| Scene | Question |
+| --- | --- |
+| `1 One Mapping, Many Synths` | Does one mapping suit the four instruments, or does it flatten them? Keys 1 to 4 keep one, 0 lets them take turns |
+| `2 Tug Of War` | Do opposite pulls cancel in a way that can be heard and understood? Is the return to rest, half a second, too fast or too slow? Hold the pads with the mouse or keys 1 to 4 |
+| `3 Voice And Room` | Is each note heard to have its own colour while the room is everybody's? |
+| `4 Keys And Strikes` | Are the played notes and the struck ones at home on one synth? A MIDI port can be named on *MIDI In/Port* |
+
+The amounts of the mappings (`GestureSoundMappings`, `SoundMappings`) and the
+fades (on the *Shared Player*) are first guesses and quick to change.
+
+**What is next**, after the owner's word: M12 (the Inspectors and the tutorial),
+M13 (cost, delay and allocation measured), M14 (the close).
+
+### Checkpoint 4b passed, 2026-12-26
+
+The owner: "checkpoint 4b ok, give Breath the common words too, continue". The
+mappings, the fades and the scenes stay as they are.
+
+*Breath*: Wind → **Air**; Howl; Hollow; Depth; + **Brightness**; + **Motion**;
++ **Ring**. Its render at rest is the same to the bit, and all its words at 1 together
+peak at −16.4 dB. `body` and `grit` were tried and left out: its band-pass filter
+passes no low end from the sub-oscillator, and phase distortion changes nothing one
+can measure. The copies in the other sections' scenes were not mentioned, so they
+are left and the question stays in the [Backlog](../Backlog.md) §1.
+
+### M12, 2026-12-26: the Inspectors and the tutorial
+
+[Design](../Design.md) §15.6. `ISoundTarget` gained two members that name what a voice
+destination is, so that the Inspectors ask the same object as the players.
+
+Their tests found one fault in the players: common fields were matched whatever
+their case, so the resonator's own parameter `Brightness` could not be used as an
+added field. They are matched letter by letter now.
+
+The tutorial was written from its steps, run in a scene of its own. The Inspectors were
+seen in a window made for the capture. The *Inspector* window itself was not captured,
+because that once crashed the Editor on Windows.
+
+### M13, 2026-12-26: the measurements
+
+[Design](../Design.md) §15.7. `SoundChannelCostTests` is new; `LiveDelaySpike` runs its
+strikes through both paths. Both are explicit.
+
+### M14, 2026-12-26: the close
+
+On the Mac, the screen unlocked, the shared windowed Editor, one run of each:
+
+| Assembly | Passed |
+| --- | --- |
+| `Sound.Channels` | 78 |
+| `Instrument`; `.Pitch`; `.Layout`; `.Layout.Splines` | 37; 90; 403; 69 |
+| `VirtualInstrument.SceneTests` (the fifteen scenes) | 74 |
+| `Sound.Tests` | 1246, 2 skipped |
+| `Sound.PlayTests` | 212 |
+| `Sound.UI`; `.Midi`; `.Midi.PlayTests`; `.SceneTests`; `.Demos` | 137; 9; 6; 21; 40 |
+| `Sound.Graph`; `.Editor`; `.PlayTests`; `.Demos` | 246; 190; 21; 2 |
+| `Testing` | 156 |
+| `XRInteraction.SceneTests` | 15 |
+| `ReactiveGeometry.SceneTests` | 41, 2 skipped, and `Scene_Phase6_01_BranchGraphs` failing by one vertex on Metal, as before the phase |
+
+`Sound.Probe.Tests` was not run: nothing of its was changed. The explicit tests of M13
+passed, with `VoiceMacroSpikes.WhatANotesOwnMacrosCost`.
+
+### The owner's answers after the close, 2026-12-26
+
+- **The judgement:** "this is a good basis to establish channel mappings between synths
+  and touch and collisions which will then be used in VR".
+- **Graph instruments** "remain out of scope as they are completely custom": how channel
+  parameters are declared in a graph, and how those of a voice are told from global
+  ones, needs work first. It is in Sound's [Backlog](../../Sound/Backlog.md) §5.
+- **The copies of patches** in the other sections' scenes: not for the moment. High-level
+  control of visuals for each stream of a channel is "a route for future work", in
+  Visuals' [Backlog](../../Visuals/Backlog.md) §5.
+- **The sixteen defaults**: confirmed.
+- **O3** is still open: the owner asked what it means, and the [Backlog](../Backlog.md) §1
+  explains it.

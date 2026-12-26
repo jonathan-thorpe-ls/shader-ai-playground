@@ -139,6 +139,42 @@
             "value": 0.8
         },
         {
+            "id": "Route8Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 22.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route9Source",
+            "value": 20.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 16.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.15
+        },
+        {
+            "id": "Route10Source",
+            "value": 21.0
+        },
+        {
+            "id": "Route10Destination",
+            "value": 59.0
+        },
+        {
+            "id": "Route10Amount",
+            "value": 0.3
+        },
+        {
             "id": "Osc1Warp",
             "value": 2
         },
@@ -167,7 +203,7 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Brightness"
+            "text": "Dark"
         },
         {
             "id": "Macro2Name",
@@ -180,6 +216,18 @@
         {
             "id": "Macro4Name",
             "text": "Partials"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Brightness"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Air"
+        },
+        {
+            "id": "Macro7Name",
+            "text": "Ring"
         }
     ],
     "tags": [

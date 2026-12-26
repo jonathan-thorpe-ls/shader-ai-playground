@@ -10,9 +10,10 @@ namespace Sonosthesia.Sound.UI
     /// <see cref="KnobModel"/>: vertical drag (Shift for fine), double-click to the default, wheel
     /// and arrow keys. Drawn with <see cref="Painter2D"/> as a 270-degree arc, from the start or,
     /// when <see cref="bipolar"/>, from the centre. The label and the value text are supplied by
-    /// the binding. Colours and line width come from the USS custom properties
-    /// <c>--knob-track-color</c>, <c>--knob-value-color</c>, <c>--knob-pointer-color</c> and
-    /// <c>--knob-line-width</c>.
+    /// the binding. What moves the value from elsewhere (a macro through a route) is a ring around the
+    /// dial (<see cref="SetReach"/>): how far it can go, and where it is now. Colours and line width come from the USS custom properties
+    /// <c>--knob-track-color</c>, <c>--knob-value-color</c>, <c>--knob-pointer-color</c>,
+    /// <c>--knob-moved-color</c> and <c>--knob-line-width</c>.
     /// </summary>
     [UxmlElement]
     public partial class Knob : VisualElement, INotifyValueChanged<float>
@@ -23,6 +24,7 @@ namespace Sonosthesia.Sound.UI
         public const string DialUssClassName = UssClassName + "__dial";
         public const string ValueUssClassName = UssClassName + "__value";
         public const string DraggingUssClassName = UssClassName + "--dragging";
+        public const string IdleUssClassName = UssClassName + "--idle";
 
         /// <summary>Sweep of the arc. It starts at the lower left and turns clockwise over the top.</summary>
         public const float SweepDegrees = 270f;
@@ -31,6 +33,7 @@ namespace Sonosthesia.Sound.UI
         readonly CustomStyleProperty<Color> _trackColorProperty = new CustomStyleProperty<Color>("--knob-track-color");
         readonly CustomStyleProperty<Color> _valueColorProperty = new CustomStyleProperty<Color>("--knob-value-color");
         readonly CustomStyleProperty<Color> _pointerColorProperty = new CustomStyleProperty<Color>("--knob-pointer-color");
+        readonly CustomStyleProperty<Color> _movedColorProperty = new CustomStyleProperty<Color>("--knob-moved-color");
         readonly CustomStyleProperty<float> _lineWidthProperty = new CustomStyleProperty<float>("--knob-line-width");
 
         readonly KnobModel _model = new KnobModel();
@@ -40,6 +43,7 @@ namespace Sonosthesia.Sound.UI
         Color _trackColor = new Color(0.2f, 0.22f, 0.25f);
         Color _valueColor = new Color(0.31f, 0.7f, 1f);
         Color _pointerColor = Color.white;
+        Color _movedColor = new Color(1f, 0.7f, 0.28f);
         float _lineWidth = 6f;
         bool _bipolar;
 
@@ -104,6 +108,29 @@ namespace Sonosthesia.Sound.UI
         {
             get => _valueLabel.text;
             set => _valueLabel.text = value;
+        }
+
+        /// <summary>Whether turning it moves nothing now: it is dimmed, and still turns.</summary>
+        public bool idle
+        {
+            get => ClassListContains(IdleUssClassName);
+            set => EnableInClassList(IdleUssClassName, value);
+        }
+
+        /// <summary>Where what moves it takes the value now, normalised; NaN when nothing moves it.</summary>
+        public float movedTo { get; private set; } = float.NaN;
+        /// <summary>The least and the most it can be taken to, normalised; NaN when nothing moves it.</summary>
+        public float reachLow { get; private set; } = float.NaN;
+        public float reachHigh { get; private set; } = float.NaN;
+
+        /// <summary>Shows what moves the value besides the knob, all normalised; NaN for nothing. The knob's own value stays.</summary>
+        public void SetReach(float now, float low, float high)
+        {
+            if (now.Equals(movedTo) && low.Equals(reachLow) && high.Equals(reachHigh)) return;
+            movedTo = now;
+            reachLow = low;
+            reachHigh = high;
+            _dial.MarkDirtyRepaint();
         }
 
         public Knob()
@@ -214,6 +241,7 @@ namespace Sonosthesia.Sound.UI
             if (e.customStyle.TryGetValue(_trackColorProperty, out Color track)) _trackColor = track;
             if (e.customStyle.TryGetValue(_valueColorProperty, out Color fill)) _valueColor = fill;
             if (e.customStyle.TryGetValue(_pointerColorProperty, out Color pointer)) _pointerColor = pointer;
+            if (e.customStyle.TryGetValue(_movedColorProperty, out Color moved)) _movedColor = moved;
             if (e.customStyle.TryGetValue(_lineWidthProperty, out float width)) _lineWidth = width;
             _dial.MarkDirtyRepaint();
         }
@@ -262,6 +290,8 @@ namespace Sonosthesia.Sound.UI
                 p.Stroke();
             }
 
+            if (!float.IsNaN(movedTo)) DrawReach(p, centre, radius + _lineWidth * 0.5f + 2f);
+
             float rad = angle * Mathf.Deg2Rad;
             var dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
             p.strokeColor = _pointerColor;
@@ -271,6 +301,29 @@ namespace Sonosthesia.Sound.UI
             p.MoveTo(centre + dir * radius * 0.25f);
             p.LineTo(centre + dir * (radius - _lineWidth));
             p.Stroke();
+        }
+
+        /// <summary>The ring: faint as far as it can go, strong from the knob's value to where it is now, with a dot there.</summary>
+        void DrawReach(Painter2D p, Vector2 centre, float radius)
+        {
+            void Ring(float a, float b, float width, float alpha)
+            {
+                if (Mathf.Abs(a - b) < 1e-4f) return;
+                p.strokeColor = new Color(_movedColor.r, _movedColor.g, _movedColor.b, _movedColor.a * alpha);
+                p.lineWidth = width;
+                p.BeginPath();
+                p.Arc(centre, radius, Angle.Degrees(StartDegrees + SweepDegrees * Mathf.Min(a, b)), Angle.Degrees(StartDegrees + SweepDegrees * Mathf.Max(a, b)));
+                p.Stroke();
+            }
+
+            Ring(reachLow, reachHigh, 2f, 0.4f);
+            if (Mathf.Abs(movedTo - _model.Value) < 1e-3f) return;
+            Ring(_model.Value, movedTo, 3f, 1f);
+            float a = (StartDegrees + SweepDegrees * movedTo) * Mathf.Deg2Rad;
+            p.fillColor = _movedColor;
+            p.BeginPath();
+            p.Arc(centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius, 3.5f, Angle.Degrees(0f), Angle.Degrees(360f));
+            p.Fill();
         }
     }
 }

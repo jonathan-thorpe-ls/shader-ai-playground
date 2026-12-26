@@ -3,8 +3,9 @@
 The section's demo scenes: the four of Phase 1, finished on
 2026-12-19 ([plan and log](Done/Phase1-ContactsToNotes.md)), the four
 of Phase 2, finished on 2026-12-20
-([plan and log](Done/Phase2-PitchedLayouts.md)), and the three of
-Phase 3.
+([plan and log](Done/Phase2-PitchedLayouts.md)), the three of
+Phase 3, and the four of Phase 4, both finished on 2026-12-26
+([plan and log](Done/Phase4-SoundAsChannels.md) of Phase 4).
 
 The scenes are under `Unity/Assets/Scenes/VirtualInstrument`, one
 subfolder per phase, made by a builder in
@@ -19,8 +20,10 @@ tried on the four scenes of Phase 2, which were built again for it on
 2026-12-23: what to try is in its §9.6. The handles show only while the
 Scene view's *Gizmos* button is on, as Unity's own do.
 
-All eleven scenes passed their tests again at the close of Phase 3, on
-2026-12-26, on the Mac in the shared windowed Editor.
+All fifteen scenes passed their tests again at the close of Phase 4, on
+2026-12-26, on the Mac in the shared windowed Editor. The owner played the
+four of Phase 4 that day and passed them as they are. To set up such a scene
+yourself, follow the [tutorial](Tutorials/PlayASynthFromAChannel.md).
 
 ## Contents
 
@@ -36,7 +39,11 @@ All eleven scenes passed their tests again at the close of Phase 3, on
 10. [Phase 3: 1 Bars On A Curve](#10-phase-3-1-bars-on-a-curve)
 11. [Phase 3: 2 Between Two Curves](#11-phase-3-2-between-two-curves)
 12. [Phase 3: 3 Between Two Unity Splines](#12-phase-3-3-between-two-unity-splines)
-13. [Scenes of other sections](#13-scenes-of-other-sections)
+13. [Phase 4: 1 One Mapping, Many Synths](#13-phase-4-1-one-mapping-many-synths)
+14. [Phase 4: 2 Tug Of War](#14-phase-4-2-tug-of-war)
+15. [Phase 4: 3 Voice And Room](#15-phase-4-3-voice-and-room)
+16. [Phase 4: 4 Keys And Strikes](#16-phase-4-4-keys-and-strikes)
+17. [Scenes of other sections](#17-scenes-of-other-sections)
 
 ## 1. Building the scenes
 
@@ -81,6 +88,15 @@ its hearing safety (it has no switch), at the level of the patch. It
 needs an audio output and the factory wavetables
 (`Unity/Packages/com.sonosthesia.sound/Factory/Wavetables/FactoryWavetables.asset`, written by the
 sound section's `WavetablePlay` builder).
+
+*Sonosthesia > Virtual Instrument > Phase 4 > Create All* writes the four
+scenes of Phase 4, their `Materials` and `Takes/StrikesAndHolds.json` in
+`Unity/Assets/Scenes/VirtualInstrument/Phase4`. They play factory patches of
+the sound engine and the three mappings that ship with the packages
+([Design](Design.md) §15.4), which *Write Default Sound Mappings* in the same
+menu writes again from code; scene 4 also plays Phase 1's take. The scenes play
+by themselves, and all of them show an overlay with what sounds and what the
+instrument has nothing for.
 
 ## 2. 1 Strike Bench
 
@@ -672,7 +688,77 @@ the tests passed (27 strings swept, 27 notes; made again 60 times in
 those 60 frames), and the captures of the Game view were looked at. Not
 yet heard by the owner.
 
-## 13. Scenes of other sections
+## 13. Phase 4: 1 One Mapping, Many Synths
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase4/1 One Mapping, Many Synths.unity`.
+Open it and press Play.
+
+**What it shows.** One take of fourteen strikes and holds, through one mapping
+(*Gesture To Voice*), on four instruments in turn: the subtractive synth
+(*Touch Lead*), the wavetable instrument (*Hollow Lead*), the semi-modular
+instrument (*Wire And Water*) and the resonator (*Bronze Plate*). The block of
+the instrument that plays rises. The overlay lists what each has nothing for:
+most of all the resonator, where a strike has only a velocity.
+The patches' levels are trimmed so that none drowns the others.
+
+**Keys**: 1 to 4 keep one instrument; 0 goes back to all in turn.
+
+**Last checked** 2026-12-26, on the Mac: each instrument played the fourteen
+notes, none lost, their loudest peaks within 1 dB. Heard by the owner at Checkpoint 4b.
+
+## 14. Phase 4: 2 Tug Of War
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase4/2 Tug Of War.unity`.
+
+**What it shows.** A held chord (*Drift Strings*), and four pads that pull two of
+its words: brightness down and up, motion down and up. For each word a bar
+shows the patch's rest value, each pull and the sum. The script, 34 seconds long:
+
+1. brightness up, then down as well: the two cancel;
+2. motion the same way;
+3. brightness held up while its knob is turned down: the pull rides on the
+   knob's new value, and letting go returns to that.
+
+**By hand**: hold a pad with the mouse, or keys 1 to 4, several at once. The
+script waits.
+
+**Last checked** 2026-12-26: two opposite pads left the sum at 0, and the host
+came back to the patch's value to the bit. Heard by the owner at Checkpoint 4b.
+
+## 15. Phase 4: 3 Voice And Room
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase4/3 Voice And Room.unity`.
+
+**What it shows.** Two maps on one gesture. Each press shapes its own note
+(*Hollow Lead*), dark on the violet pads and bright on the yellow ones, and all of
+them together open the room: the reverb of a *Sound Bus* that the synth is sent
+to. The script presses a pad lightly, then fully, then a dark and a bright one
+together, then all four.
+
+**By hand**: the mouse, or keys 1 to 4. With the mouse, the height along a pad
+makes everything brighter or darker, for all notes.
+
+**Last checked** 2026-12-26: two notes held together had different brightness,
+and the reverb's mix rose with the presses and returned to its rest. Heard by the owner at Checkpoint 4b.
+
+## 16. Phase 4: 4 Keys And Strikes
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase4/4 Keys And Strikes.unity`.
+
+**What it shows.** MIDI notes and struck contacts on one synth (*Sync Lead*),
+each through its own mapping: *Note To Voice* and *Gesture To Voice*. The notes are
+a scripted MPE pattern, each with a bend, a pressure or a slide of its own; the
+strikes are the take of Phase 1's strike bench, two octaves lower than it was
+recorded. Two maps cannot write one channel, so each has its own and a
+*Channel Merge* joins them.
+
+**To play the keys**, name a MIDI port on *MIDI In/Port*: the pattern stops when
+the port opens. No test opens a port.
+
+**Last checked** 2026-12-26: twelve keys and twenty-one strikes began and none was
+lost. Heard by the owner at Checkpoint 4b.
+
+## 17. Scenes of other sections
 
 Two scenes of other sections show the two ends of what this section
 joins:

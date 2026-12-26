@@ -195,6 +195,7 @@ namespace Sonosthesia.Sound.Engine
         /// <see cref="SlotSource"/>(k), and its scale source <see cref="SlotScale"/>(k) (phase 3, M16).
         /// </summary>
         public const int ModSlots = 8;
+        public const int Macros = 4;
         public const int ModSourceCount = 14;
         public const int ModDestinationCount = 19;
 
@@ -485,11 +486,12 @@ namespace Sonosthesia.Sound.Engine
                 case SubtractiveParam.ReverbDecaySeconds: return new ParamSpec(0.2f, 10f, 2f, 0.05f);
                 case SubtractiveParam.ReverbDamping: return new ParamSpec(0f, 1f, 0.3f, level);
                 case SubtractiveParam.ReverbMix: return new ParamSpec(0f, 1f, 0.25f, level);
-                case SubtractiveParam.ModWheel:
+                case SubtractiveParam.ModWheel: return new ParamSpec(0f, 1f, 0f, level);
+                // Signed: the patch's own sound is at 0 (Virtual Instrument phase 4, M3).
                 case SubtractiveParam.Macro1:
                 case SubtractiveParam.Macro2:
                 case SubtractiveParam.Macro3:
-                case SubtractiveParam.Macro4: return new ParamSpec(0f, 1f, 0f, level);
+                case SubtractiveParam.Macro4: return new ParamSpec(-1f, 1f, 0f, level);
                 case SubtractiveParam.Lfo2RateHz: return new ParamSpec(0.01f, 50f, 2f, level);
                 case SubtractiveParam.UnisonVoices: return new ParamSpec(1f, 4f, 1f, 0f);
                 case SubtractiveParam.UnisonDetuneCents: return new ParamSpec(0f, 50f, 12f, level);

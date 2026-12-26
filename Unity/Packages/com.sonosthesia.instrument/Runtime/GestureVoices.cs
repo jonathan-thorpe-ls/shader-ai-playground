@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Sonosthesia.Channels;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
@@ -87,7 +88,7 @@ namespace Sonosthesia.Instrument
         [NonSerialized] private int _compiledVersion = int.MinValue;
         [NonSerialized] private GestureResponse _compiledFor;
         [NonSerialized] private float _envelopeSeconds;
-        private IGestureVoiceTarget _target;
+        private IVoiceTarget _target;
         private SynthVoiceTarget _synthTarget;
         [NonSerialized] private int _lastStep = -1;
         [NonSerialized] private double _lastStepTime = double.NaN;
@@ -99,13 +100,13 @@ namespace Sonosthesia.Instrument
         public GestureResponse Response => response;
 
         /// <summary>A target given in code (tests, the offline harness), used before the synth.</summary>
-        public IGestureVoiceTarget TargetOverride
+        public IVoiceTarget TargetOverride
         {
             get => _target;
             set => _target = value;
         }
 
-        public IGestureVoiceTarget Target
+        public IVoiceTarget Target
         {
             get
             {
@@ -207,7 +208,7 @@ namespace Sonosthesia.Instrument
         /// <summary>Releases every note it plays, now.</summary>
         public void EndAll()
         {
-            IGestureVoiceTarget target = Target;
+            IVoiceTarget target = Target;
             for (int s = 0; s < _strands.Length; s++)
             {
                 ref Strand strand = ref _strands[s];
@@ -293,7 +294,7 @@ namespace Sonosthesia.Instrument
 
         // ------------------------------------------------------------------ the stream's life
 
-        private void EnsureStep(ControlChannel channel, IGestureVoiceTarget target)
+        private void EnsureStep(ControlChannel channel, IVoiceTarget target)
         {
             if (channel.StepCount == _lastStep) return;
             double previous = double.IsNaN(_lastStepTime) || _lastStepTime >= channel.FrameTime
@@ -315,7 +316,7 @@ namespace Sonosthesia.Instrument
 
         private void Begin(ControlChannel channel, int strandIndex)
         {
-            IGestureVoiceTarget target = Target;
+            IVoiceTarget target = Target;
             Compile();
             Grow(strandIndex + 1);
             StreamView view = channel.View(strandIndex);
@@ -352,7 +353,7 @@ namespace Sonosthesia.Instrument
             NotesBegun++;
         }
 
-        private void Stream(ControlChannel channel, int strandIndex, IGestureVoiceTarget target)
+        private void Stream(ControlChannel channel, int strandIndex, IVoiceTarget target)
         {
             ref Strand strand = ref _strands[strandIndex];
             if (strand.State != GestureNoteState.Sounding || strand.BegunStep == channel.StepCount || _changingRows.Length == 0) return;
@@ -377,7 +378,7 @@ namespace Sonosthesia.Instrument
             ref Strand strand = ref _strands[strandIndex];
             StreamView view = channel.View(strandIndex);
             if (strand.Stream != view.Id) return;
-            IGestureVoiceTarget target = Target;
+            IVoiceTarget target = Target;
             bool sounding = strand.State == GestureNoteState.Sounding && strand.Voice >= 0 && target != null;
             if (!sounding)
             {
@@ -454,7 +455,7 @@ namespace Sonosthesia.Instrument
         void IChannelListener.OnStepped(ControlChannel channel)
         {
             if (channel != _channel) return;
-            IGestureVoiceTarget target = Target;
+            IVoiceTarget target = Target;
             if (target == null) return;
             EnsureStep(channel, target);
             ReadOnlySpan<int> active = channel.ActiveStrands;

@@ -63,6 +63,7 @@ Each needs a plan of its own once Phase 1 has been judged.
 | 7 | **Ice, lake water, rain and snow** | Also in *Production Ready*. Ice exposes some twenty values already. Lake water needs the depth and opaque textures, which the PC renderer has on | Answers |
 | 8 | **Scrubbing particles** | Unity's own Timeline track for effects can play one backwards and forwards by simulating it again from the start of a clip. Whether controls written by a signal graph can take part is unknown | Design §8 |
 | 9 | **The two effects on the hand** | *Sample SDF* (threads crawling over a hand) and *Collision Advanced* (162,000 grains of sand) are among the finest and were left out for their model's licence. Either works with another model whose distance field is baked with Unity's tool | Design §9 |
+| 15 | **One stream, one visual voice** | High-level control of a visual for each stream of a channel, as a voice channel gives every synthesizer: a few common words that mean the same on every effect, one mapping from a touch, a collision or a gesture for all of them, and a shared channel for what they have in common. Sound's form of it is [Virtual Instrument's Design](../VirtualInstrument/Design.md#15-sound-channels) §15. To settle first: which words suit what is seen, and what a voice is in an effect of many particles. The owner named it as a route for future work | Owner, 2026-12-26 |
 
 ## 6. P4: ideas
 

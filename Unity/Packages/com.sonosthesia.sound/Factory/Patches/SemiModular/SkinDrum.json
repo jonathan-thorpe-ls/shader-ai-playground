@@ -223,6 +223,66 @@
    "value": 0.1
   },
   {
+   "id": "Route12Source",
+   "value": 20.0
+  },
+  {
+   "id": "Route12Destination",
+   "value": 2.0
+  },
+  {
+   "id": "Route12Amount",
+   "value": -0.2
+  },
+  {
+   "id": "Route13Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route13Destination",
+   "value": 26.0
+  },
+  {
+   "id": "Route13Amount",
+   "value": 0.2
+  },
+  {
+   "id": "Route14Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route14Destination",
+   "value": 32.0
+  },
+  {
+   "id": "Route14Amount",
+   "value": 0.2
+  },
+  {
+   "id": "Route15Source",
+   "value": 24.0
+  },
+  {
+   "id": "Route15Destination",
+   "value": 55.0
+  },
+  {
+   "id": "Route15Amount",
+   "value": 0.12
+  },
+  {
+   "id": "Route16Source",
+   "value": 24.0
+  },
+  {
+   "id": "Route16Destination",
+   "value": 56.0
+  },
+  {
+   "id": "Route16Amount",
+   "value": 0.12
+  },
+  {
    "id": "MasterGainDb",
    "value": -7.0
   }
@@ -263,7 +323,7 @@
   },
   {
    "id": "Macro2Name",
-   "text": "Hand"
+   "text": "Air"
   },
   {
    "id": "Macro3Name",
@@ -271,7 +331,15 @@
   },
   {
    "id": "Macro4Name",
-   "text": "Yard"
+   "text": "Space"
+  },
+  {
+   "id": "Macro5Name",
+   "text": "Brightness"
+  },
+  {
+   "id": "Macro6Name",
+   "text": "Ring"
   }
  ],
  "tags": [

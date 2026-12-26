@@ -471,7 +471,7 @@ namespace Sonosthesia.Sound.Engine
                 if (route[3] == 0f || !IsShared(from) || (scale > 0 && !IsShared(scale))) continue;
                 bool rate = to >= rates && to < rates + Modulators, output = to >= SemiModularParameters.VoiceDestinations;
                 if (!rate && !output) continue;
-                float v = route[3] * sources[from] * (scale > 0 ? sources[scale] : 1f) * _shared->destinations[to].unit;
+                float v = route[3] * sources[from] * (scale > 0 ? SemiModularParameters.AsScale(scale, sources[scale]) : 1f) * _shared->destinations[to].unit;
                 if (rate) _freeOctaves[to - rates] += v;
                 else _outputAmounts[to - SemiModularParameters.VoiceDestinations] += v;
             }

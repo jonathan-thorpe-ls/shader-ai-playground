@@ -143,6 +143,18 @@
             "value": -0.4
         },
         {
+            "id": "Route8Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 16.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.15
+        },
+        {
             "id": "Macro1",
             "value": 0.5
         },
@@ -175,11 +187,11 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Drift"
+            "text": "Motion"
         },
         {
             "id": "Macro2Name",
-            "text": "Warmth"
+            "text": "Brightness"
         },
         {
             "id": "Macro3Name",
@@ -187,7 +199,11 @@
         },
         {
             "id": "Macro4Name",
-            "text": "Space"
+            "text": "Far"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Air"
         }
     ],
     "tags": [

@@ -4,6 +4,7 @@
     "references": [
         "Sonosthesia.Instrument",
         "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Sound.Channels",
         "Sonosthesia.Sound.Dsp",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity"

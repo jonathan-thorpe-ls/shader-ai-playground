@@ -175,6 +175,30 @@
             "value": 0.5
         },
         {
+            "id": "Route8Source",
+            "value": 17.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 7.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.15
+        },
+        {
+            "id": "Route9Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 16.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.15
+        },
+        {
             "id": "ModOscPitch",
             "value": 12
         },
@@ -207,7 +231,7 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Loop"
+            "text": "Motion"
         },
         {
             "id": "Macro2Name",
@@ -215,11 +239,15 @@
         },
         {
             "id": "Macro3Name",
-            "text": "Shine"
+            "text": "Brightness"
         },
         {
             "id": "Macro4Name",
-            "text": "Space"
+            "text": "Side"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Air"
         }
     ],
     "tags": [

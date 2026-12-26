@@ -1,0 +1,11 @@
+{
+  "name": "com.sonosthesia.sound.channels",
+  "displayName": "Sonosthesia Sound Channels",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "The bridge between the sound engine and Control Channels: the 'soundVoice' schema, whose streams are the voices of a synthesizer, the 'soundShared' schema, whose streams pull together on what all voices share, a player for each, and the Sound Map operation, which writes either from any channel through a mapping asset. The only package that knows both com.sonosthesia.sound and com.sonosthesia.channels, neither of which depends on the other.",
+  "dependencies": {
+    "com.sonosthesia.channels": "2.0.0",
+    "com.sonosthesia.sound": "2.0.0"
+  }
+}

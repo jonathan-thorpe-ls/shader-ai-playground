@@ -278,6 +278,107 @@ namespace Sonosthesia.Sound.UI.Tests
             finally { Object.DestroyImmediate(synth.gameObject); }
         }
 
+        static void Route(WavetableSynthGenerator synth, int r, WavetableSource source, WavetableDestination to, float amount, WavetableSource scale = WavetableSource.None)
+        {
+            synth.SetParameter(WavetableParameters.RouteSource(r), (float)source);
+            synth.SetParameter(WavetableParameters.RouteScale(r), (float)scale);
+            synth.SetParameter(WavetableParameters.RouteDestination(r), (float)to);
+            synth.SetParameter(WavetableParameters.RouteAmount(r), amount);
+        }
+
+        [Test]
+        public void TheRoutesListTheMacrosByName()
+        {
+            using var panel = new TestPanel(1920f, 1080f);
+            VisualElement root = Load(panel, PanelUxml);
+            WavetableSynthGenerator synth = CreateSynth(null);
+            try
+            {
+                WavetablePanelLayout.Populate(root);
+                using var binding = new WavetableBinding(root, synth);
+                var source = root.Q<DropdownField>(nameof(WavetableParam.Route1Source));
+                var scale = root.Q<DropdownField>(nameof(WavetableParam.Route1Scale));
+                Route(synth, 0, WavetableSource.Macro2, WavetableDestination.Pan, 0.5f, WavetableSource.Macro3);
+                Assert.That((source.value, scale.value), Is.EqualTo(("Macro 2", "Macro 3")));
+                synth.SetMacroName(1, "Growl");
+                synth.SetMacroName(2, "Velocity");
+                Assert.That((source.value, scale.value), Is.EqualTo(("Growl", "Velocity (3)")), "a name that another source has gets its number");
+                Assert.That(source.choices, Has.Count.EqualTo(WavetableParameters.SourceCount).And.No.Member("Macro 2"));
+                source.index = (int)WavetableSource.Macro3;
+                Assert.That(synth.GetParameterTarget(WavetableParam.Route1Source), Is.EqualTo((float)WavetableSource.Macro3));
+                source.index = (int)WavetableSource.Velocity;
+                Assert.That(synth.GetParameterTarget(WavetableParam.Route1Source), Is.EqualTo((float)WavetableSource.Velocity));
+            }
+            finally { Object.DestroyImmediate(synth.gameObject); }
+        }
+
+        [Test]
+        public void AMacroThatMovesNothingIsDimmed()
+        {
+            using var panel = new TestPanel(1920f, 1080f);
+            VisualElement root = Load(panel, PanelUxml);
+            WavetableSynthGenerator synth = CreateSynth(null);
+            try
+            {
+                WavetablePanelLayout.Populate(root);
+                using var binding = new WavetableBinding(root, synth);
+                var first = root.Q<Knob>(nameof(WavetableParam.Macro1));
+                var second = root.Q<Knob>(nameof(WavetableParam.Macro2));
+                synth.SetMacroName(0, "Growl");
+                Assert.That((first.idle, second.idle), Is.EqualTo((true, true)), "a name moves nothing");
+                Route(synth, 0, WavetableSource.Macro1, WavetableDestination.Pan, 0.5f);
+                Route(synth, 1, WavetableSource.Modulator1, WavetableDestination.Pitch, 0.5f, WavetableSource.Macro2);
+                Assert.That((first.idle, second.idle), Is.EqualTo((false, false)), "the source of a route, and the scale of one");
+                synth.SetParameter(WavetableParam.Route1Amount, 0f);
+                synth.SetParameter(WavetableParam.Route2Destination, 0f);
+                Assert.That((first.idle, second.idle), Is.EqualTo((true, true)), "no amount, nowhere to go");
+                Assert.That(first.enabledSelf, Is.True, "it still turns");
+            }
+            finally { Object.DestroyImmediate(synth.gameObject); }
+        }
+
+        [Test]
+        public void AKnobShowsWhereTheMacrosTakeIt()
+        {
+            using var panel = new TestPanel(1920f, 1080f);
+            VisualElement root = Load(panel, PanelUxml);
+            WavetableSynthGenerator synth = CreateSynth(null);
+            try
+            {
+                WavetablePanelLayout.Populate(root);
+                using var binding = new WavetableBinding(root, synth);
+                ParamInfo info = WavetableParameters.Info(WavetableParam.Filter1Cutoff);
+                var cutoff = root.Q<Knob>(nameof(WavetableParam.Filter1Cutoff));
+                synth.SetParameter(WavetableParam.Filter1Cutoff, 1000f);
+                Assert.That(cutoff.movedTo, Is.NaN);
+                Route(synth, 0, WavetableSource.Macro1, WavetableDestination.Cutoff, 0.25f);
+                Assert.That(cutoff.movedTo, Is.EqualTo(cutoff.value).Within(1e-5f), "the macro rests at 0");
+                Assert.That(cutoff.reachLow, Is.EqualTo(info.ToNormalised(250f)).Within(1e-5f), "two octaves down");
+                Assert.That(cutoff.reachHigh, Is.EqualTo(info.ToNormalised(4000f)).Within(1e-5f));
+
+                synth.SetParameter(WavetableParam.Macro1, 0.5f);
+                Assert.That(cutoff.movedTo, Is.EqualTo(info.ToNormalised(2000f)).Within(1e-5f));
+                Assert.That(cutoff.value, Is.EqualTo(info.ToNormalised(1000f)).Within(1e-5f), "the knob keeps the patch's value");
+                Assert.That(root.Q<Knob>(nameof(WavetableParam.Filter2Cutoff)).movedTo, Is.Not.NaN, "both filters");
+
+                synth.StreamContribution(synth.MacroParameter(0), -1f);
+                binding.Poll(0.02f);
+                Assert.That(cutoff.movedTo, Is.EqualTo(info.ToNormalised(500f)).Within(1e-5f), "what pulls on the macro is in it");
+                synth.StreamContribution(synth.MacroParameter(0), 0f);
+
+                Route(synth, 1, WavetableSource.ModWheel, WavetableDestination.Osc1Position, 0.4f);
+                var position = root.Q<WavetableView>(nameof(WavetableParam.Osc1Position));
+                synth.SetParameter(WavetableParam.ModWheel, 1f);
+                binding.Poll(0.02f);
+                Assert.That(position.movedTo - position.position, Is.EqualTo(0.4f).Within(1e-5f), "a table's position too");
+                Assert.That(position.reachLow, Is.EqualTo(position.position).Within(1e-5f), "the wheel goes one way");
+
+                synth.SetParameter(WavetableParam.Route1Scale, (float)WavetableSource.Velocity);
+                Assert.That(cutoff.movedTo, Is.NaN, "scaled by the note's own source it is another for each note");
+            }
+            finally { Object.DestroyImmediate(synth.gameObject); }
+        }
+
         [Test]
         public void TheMacroKnobsAreNamedByThePatch()
         {

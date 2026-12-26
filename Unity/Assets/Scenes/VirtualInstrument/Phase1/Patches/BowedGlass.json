@@ -132,7 +132,7 @@
         },
         {
             "id": "Route6Amount",
-            "value": -0.4
+            "value": 0.3
         },
         {
             "id": "Macro3",
@@ -177,6 +177,46 @@
         {
             "id": "AmpLevel",
             "value": 0.34
+        },
+        {
+            "id": "Route8Source",
+            "value": 19
+        },
+        {
+            "id": "Route8Destination",
+            "value": 59
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route9Source",
+            "value": 20
+        },
+        {
+            "id": "Route9Destination",
+            "value": 16
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.15
+        },
+        {
+            "id": "Route10Source",
+            "value": 21
+        },
+        {
+            "id": "Route10Destination",
+            "value": 15
+        },
+        {
+            "id": "Route10Amount",
+            "value": 0.5
+        },
+        {
+            "id": "Osc3Pitch",
+            "value": -12
         }
     ],
     "instrument": "Wavetable",
@@ -199,11 +239,23 @@
         },
         {
             "id": "Macro3Name",
-            "text": "Shimmer"
+            "text": "Motion"
         },
         {
             "id": "Macro4Name",
-            "text": "Warmth"
+            "text": "Brightness"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Ring"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Air"
+        },
+        {
+            "id": "Macro7Name",
+            "text": "Body"
         }
     ],
     "tags": [

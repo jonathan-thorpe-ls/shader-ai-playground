@@ -307,6 +307,30 @@
    "value": 0.15
   },
   {
+   "id": "Route14Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route14Destination",
+   "value": 26.0
+  },
+  {
+   "id": "Route14Amount",
+   "value": 0.15
+  },
+  {
+   "id": "Route15Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route15Destination",
+   "value": 18.0
+  },
+  {
+   "id": "Route15Amount",
+   "value": 0.12
+  },
+  {
    "id": "MasterGainDb",
    "value": -6.2
   }
@@ -359,7 +383,7 @@
   },
   {
    "id": "Macro2Name",
-   "text": "Breath"
+   "text": "Air"
   },
   {
    "id": "Macro3Name",
@@ -367,7 +391,11 @@
   },
   {
    "id": "Macro4Name",
-   "text": "Room"
+   "text": "Space"
+  },
+  {
+   "id": "Macro5Name",
+   "text": "Brightness"
   }
  ],
  "tags": [

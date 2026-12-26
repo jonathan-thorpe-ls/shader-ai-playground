@@ -6,6 +6,8 @@
         "Sonosthesia.Instrument.Measure",
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Sound.Channels",
+        "Sonosthesia.Testing",
         "Sonosthesia.Channels.Tests.EditMode",
         "Sonosthesia.Sound.Dsp",
         "Sonosthesia.Sound.Engine",

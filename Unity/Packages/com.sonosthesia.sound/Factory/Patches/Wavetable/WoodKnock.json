@@ -147,6 +147,42 @@
             "value": 0.6
         },
         {
+            "id": "Route7Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route7Destination",
+            "value": 21.0
+        },
+        {
+            "id": "Route7Amount",
+            "value": 0.35
+        },
+        {
+            "id": "Route8Source",
+            "value": 20.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 58.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.15
+        },
+        {
+            "id": "Route9Source",
+            "value": 20.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 59.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.15
+        },
+        {
             "id": "Macro1",
             "value": 0.4
         },
@@ -175,11 +211,19 @@
         },
         {
             "id": "Macro3Name",
-            "text": "Tone"
+            "text": "Brightness"
         },
         {
             "id": "Macro4Name",
             "text": "Click"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Grit"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Ring"
         }
     ],
     "tags": [

@@ -147,6 +147,30 @@
             "value": 0.5
         },
         {
+            "id": "Route8Source",
+            "value": 16.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 16.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.2
+        },
+        {
+            "id": "Route9Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 59.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.3
+        },
+        {
             "id": "Modulator1Rate",
             "value": 0.6
         },
@@ -208,6 +232,10 @@
         {
             "id": "Macro4Name",
             "text": "Sweep"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Ring"
         }
     ],
     "tags": [

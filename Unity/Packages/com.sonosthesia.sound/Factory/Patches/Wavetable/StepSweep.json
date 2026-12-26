@@ -167,6 +167,18 @@
             "value": 0.6
         },
         {
+            "id": "Route8Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 22.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.25
+        },
+        {
             "id": "MasterGainDb",
             "value": -7
         }
@@ -183,7 +195,7 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Depth"
+            "text": "Motion"
         },
         {
             "id": "Macro2Name",
@@ -191,11 +203,15 @@
         },
         {
             "id": "Macro3Name",
-            "text": "Resonance"
+            "text": "Ring"
         },
         {
             "id": "Macro4Name",
             "text": "Width"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Brightness"
         }
     ],
     "tags": [

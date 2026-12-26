@@ -317,6 +317,7 @@ namespace Sonosthesia.Sound.Engine
         /// </summary>
         internal bool SetOffset(int id, int destination, float value, int updates)
         {
+            if (VoiceMacros.TryMacro(destination, out int macro)) return _note.SetMacro(id, macro, value, updates);
             if (destination <= 0 || destination >= Destinations || !math.isfinite(value)) return false;
             float limit = _shared->destinations[destination].limit;
             value = math.clamp(value, -limit, limit);
@@ -395,7 +396,7 @@ namespace Sonosthesia.Sound.Engine
                 float amount = values[3];
                 if (from <= 0 || amount == 0f || to < first || to > last) continue;
                 float v = amount * _source[from];
-                if (scale > 0) v *= _source[scale];
+                if (scale > 0) v *= SemiModularParameters.AsScale(scale, _source[scale]);
                 _mod[to] += v * _shared->destinations[to].unit;
             }
         }
@@ -423,6 +424,9 @@ namespace Sonosthesia.Sound.Engine
         void AdvanceSources(float basePitch)
         {
             for (int s = (int)SemiModularSource.ModWheel; s < Sources; s++) _source[s] = _shared->sources[s];
+            if (_note.macros.On)
+                for (int m = 0; m < SemiModularParameters.Macros; m++)
+                    _source[(int)SemiModularSource.Macro1 + m] = _note.macros.Of(m, _source[(int)SemiModularSource.Macro1 + m]);
             _source[(int)SemiModularSource.Velocity] = _note.velocity;
             _source[(int)SemiModularSource.Key] = (basePitch - 60f) * (1f / 60f);
             StageFactorsOfTheNote();
@@ -506,6 +510,7 @@ namespace Sonosthesia.Sound.Engine
             _blockPeak = 0f;
             _note.absolute.Advance();
             AdvanceOffsets();
+            _note.macros.Advance();
             float basePitch = _glide.Next();
             const int pitch = (int)SemiModularDestination.Pitch;
             if (_note.absolute.Has(pitch)) basePitch = _note.absolute.value[pitch];

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
@@ -14,7 +15,7 @@ namespace Sonosthesia.Instrument
     /// changing value at the sample of its step, ramped or predicted as the host does
     /// (<see cref="SynthStreams"/>). Offsets are clamped to the wavetable instrument's limits.
     /// </summary>
-    public sealed class RecordingVoiceTarget : IGestureVoiceTarget
+    public sealed class RecordingVoiceTarget : IVoiceTarget
     {
         /// <summary>A note as it was played.</summary>
         public sealed class Note

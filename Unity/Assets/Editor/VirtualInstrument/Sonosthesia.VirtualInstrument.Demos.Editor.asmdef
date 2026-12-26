@@ -10,12 +10,17 @@
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
         "Sonosthesia.Sound.Dsp",
+        "Sonosthesia.Sound.Channels",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
         "Sonosthesia.Instrument.Layout.Splines",
         "Sonosthesia.Instrument.Layout.Splines.Editor",
         "Unity.Splines",
-        "Unity.Mathematics"
+        "Unity.Mathematics",
+        "Sonosthesia.Midi",
+        "Sonosthesia.Midi.Unity",
+        "Sonosthesia.Midi.Channels",
+        "Sonosthesia.Midi.RtMidi"
     ],
     "includePlatforms": [
         "Editor"

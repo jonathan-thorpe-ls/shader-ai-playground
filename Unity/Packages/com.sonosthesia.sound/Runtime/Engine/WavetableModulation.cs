@@ -247,6 +247,10 @@ namespace Sonosthesia.Sound.Engine
             return value;
         }
 
+        /// <summary>A source as a route's scale: a macro below 0 closes the route (Virtual Instrument phase 4, D7).</summary>
+        public static float AsScale(int source, float value) =>
+            source >= (int)WavetableSource.Macro1 && source <= (int)WavetableSource.Macro8 ? VoiceMacros.AsScale(value) : value;
+
         /// <summary>Whether a source is the same for every note (the mod wheel, the macros); the free-running modulators are too, when free.</summary>
         public static bool IsGlobal(WavetableSource source) =>
             source == WavetableSource.ModWheel || (source >= WavetableSource.Macro1 && source <= WavetableSource.Macro8);

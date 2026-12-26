@@ -267,6 +267,18 @@
    "value": 0.02
   },
   {
+   "id": "Route13Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route13Destination",
+   "value": 15.0
+  },
+  {
+   "id": "Route13Amount",
+   "value": 0.15
+  },
+  {
    "id": "MasterGainDb",
    "value": -6.6
   }
@@ -319,7 +331,7 @@
   },
   {
    "id": "Macro1Name",
-   "text": "Mass"
+   "text": "Body"
   },
   {
    "id": "Macro2Name",
@@ -327,11 +339,15 @@
   },
   {
    "id": "Macro3Name",
-   "text": "Dent"
+   "text": "Grit"
   },
   {
    "id": "Macro4Name",
-   "text": "Hall"
+   "text": "Space"
+  },
+  {
+   "id": "Macro5Name",
+   "text": "Brightness"
   }
  ],
  "tags": [

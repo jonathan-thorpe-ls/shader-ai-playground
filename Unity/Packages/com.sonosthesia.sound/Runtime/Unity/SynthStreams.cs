@@ -57,11 +57,14 @@ namespace Sonosthesia.Sound.Unity
 
             public Note() : this(SubtractiveVoice.OffsetCount) { }
 
-            public Note(int offsetCount)
+            public Note(int offsetCount) : this(offsetCount, 0) { }
+
+            /// <summary>The macros' amounts follow the destinations' offsets in the first three arrays (<see cref="DestinationAt"/>).</summary>
+            public Note(int offsetCount, int macroCount)
             {
-                targets = new float[offsetCount];
-                has = new bool[offsetCount];
-                lastSend = new long[offsetCount];
+                targets = new float[offsetCount + macroCount];
+                has = new bool[offsetCount + macroCount];
+                lastSend = new long[offsetCount + macroCount];
                 absolute = new float[offsetCount];
                 hasAbsolute = new bool[offsetCount];
             }
@@ -75,6 +78,9 @@ namespace Sonosthesia.Sound.Unity
                     targets[k] = 0f;
                     has[k] = false;
                     lastSend[k] = -1;
+                }
+                for (int k = 0; k < absolute.Length; k++)
+                {
                     absolute[k] = 0f;
                     hasAbsolute[k] = false;
                 }
@@ -84,20 +90,37 @@ namespace Sonosthesia.Sound.Unity
         readonly Dictionary<int, Note> _notes = new Dictionary<int, Note>(64);
         readonly Stack<Note> _pool = new Stack<Note>(64);
         readonly long[] _globalLastSend;
-        readonly int _offsetCount;
+        readonly int _offsetCount, _macroCount;
         readonly List<int> _remove = new List<int>(64);
 
         public SynthStreams() : this(SubtractiveVoice.OffsetCount, SubtractiveParameters.Count) { }
 
         /// <summary>Streams for an instrument with <paramref name="offsetCount"/> per-voice destinations and <paramref name="parameterCount"/> global parameters.</summary>
-        public SynthStreams(int offsetCount, int parameterCount)
+        public SynthStreams(int offsetCount, int parameterCount) : this(offsetCount, parameterCount, 0) { }
+
+        /// <summary>As above, for an instrument whose notes also have amounts of their own of <paramref name="macroCount"/> macros.</summary>
+        public SynthStreams(int offsetCount, int parameterCount, int macroCount)
         {
             _offsetCount = offsetCount;
+            _macroCount = macroCount;
             _globalLastSend = new long[parameterCount];
             for (int p = 0; p < _globalLastSend.Length; p++) _globalLastSend[p] = -1;
         }
 
         public int Count => _notes.Count;
+
+        /// <summary>What a note remembers: its offsets, then its macros.</summary>
+        public int EntryCount => _offsetCount + _macroCount;
+
+        /// <summary>Where a note keeps what it was sent for a destination, a macro's number included (<see cref="VoiceMacros"/>); -1 for one the instrument does not have.</summary>
+        public int EntryOf(int destination)
+        {
+            if (destination >= 1 && destination <= _offsetCount) return destination - 1;
+            return VoiceMacros.TryMacro(destination, out int macro) && macro < _macroCount ? _offsetCount + macro : -1;
+        }
+
+        /// <summary>The destination number of an entry: the inverse of <see cref="EntryOf"/>.</summary>
+        public int DestinationAt(int entry) => entry < _offsetCount ? entry + 1 : VoiceMacros.FirstDestination + entry - _offsetCount;
         public Dictionary<int, Note>.ValueCollection Notes => _notes.Values;
 
         public bool TryGet(int id, out Note note) => _notes.TryGetValue(id, out note);
@@ -105,7 +128,7 @@ namespace Sonosthesia.Sound.Unity
         Note GetOrAdd(int id)
         {
             if (_notes.TryGetValue(id, out Note note)) return note;
-            note = _pool.Count > 0 ? _pool.Pop() : new Note(_offsetCount);
+            note = _pool.Count > 0 ? _pool.Pop() : new Note(_offsetCount, _macroCount);
             note.Clear(id);
             _notes.Add(id, note);
             return note;
@@ -177,8 +200,8 @@ namespace Sonosthesia.Sound.Unity
         public int VoiceStream(int id, int destination, float target, long frame, int sampleRate, StreamMode mode, out float send)
         {
             send = target;
-            int k = destination - 1;
-            if (k < 0 || k >= _offsetCount) return 0;
+            int k = EntryOf(destination);
+            if (k < 0) return 0;
             Note n = GetOrAdd(id);
             int ramp = StreamRamp(frame, n.lastSend[k], sampleRate, n.noteOnFrame == frame);
             if (mode == StreamMode.Predict && n.has[k])
@@ -219,8 +242,8 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>Records a send of a note's offset on a destination by index.</summary>
         public void VoiceSet(int id, int destination, float target, long frame)
         {
-            int k = destination - 1;
-            if (k < 0 || k >= _offsetCount) return;
+            int k = EntryOf(destination);
+            if (k < 0) return;
             Record(GetOrAdd(id), k, target, frame);
         }
 

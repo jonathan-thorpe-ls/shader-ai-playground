@@ -69,6 +69,55 @@ namespace Sonosthesia.Sound.UI.Tests
         }
 
         [Test]
+        public void TheRoutesListTheMacrosByNameAndOnesThatMoveNothingAreDimmed()
+        {
+            using SemiModularBinding binding = Bind();
+            var source = _root.Q<DropdownField>("Route1Source");
+            Knob first = _root.Q<Knob>("Macro1"), second = _root.Q<Knob>("Macro2"), third = _root.Q<Knob>("Macro3");
+            for (int r = 0; r < P.Routes; r++) Route(r, SemiModularSource.None, SemiModularDestination.None, 0f);
+            _synth.SetMacroName(0, "Bloom");
+            Assert.That(source.choices[(int)SemiModularSource.Macro1], Is.EqualTo("Bloom"));
+            Assert.That((first.idle, second.idle, third.idle), Is.EqualTo((true, true, true)));
+
+            _synth.SetModule(Slot("A1"), ModuleType.Filter);
+            Route(0, SemiModularSource.Macro1, SemiModularDestination.A1Cell1, 0.25f);
+            Assert.That(source.value, Is.EqualTo("Bloom"));
+            Assert.That(first.idle, Is.False);
+            _synth.SetModule(Slot("A1"), ModuleType.Off);
+            Assert.That(first.idle, Is.True, "an empty slot is no target");
+
+            var shape = new PatchEnvelope(_synth.GetEnvelope(0));
+            PatchPoint point = shape.points[1];
+            point.levelMacro = 2;
+            point.levelAmount = 0.5f;
+            shape.points[1] = point;
+            _synth.SetEnvelope(0, shape.ToShape());
+            Assert.That((second.idle, third.idle), Is.EqualTo((false, true)), "a point of an envelope is a target");
+        }
+
+        [Test]
+        public void AKnobShowsWhereTheMacrosTakeIt()
+        {
+            using SemiModularBinding binding = Bind();
+            for (int r = 0; r < P.Routes; r++) Route(r, SemiModularSource.None, SemiModularDestination.None, 0f);
+            int slot = Slot("A1");
+            _synth.SetModule(slot, ModuleType.Filter);
+            int cutoff = P.Cell(slot, 0);
+            ParamInfo info = _synth.ParameterTable[cutoff];
+            _synth.SetParameter(cutoff, 1000f);
+            Route(0, SemiModularSource.Macro1, SemiModularDestination.A1Cell1, 0.25f);
+            _synth.SetParameter(P.Macro1, -0.5f);
+            binding.Choose(slot);
+            var knob = _root.Q<Knob>(info.id);
+            Assert.That(knob.value, Is.EqualTo(info.ToNormalised(1000f)).Within(1e-4f));
+            Assert.That(knob.movedTo, Is.EqualTo(info.ToNormalised(500f)).Within(1e-4f), "a slot's knobs show it as soon as they are made");
+            _synth.SetParameter(P.Macro1, 1f);
+            Assert.That(knob.movedTo, Is.EqualTo(info.ToNormalised(4000f)).Within(1e-4f));
+            Route(0, SemiModularSource.None, SemiModularDestination.None, 0f);
+            Assert.That(knob.movedTo, Is.NaN);
+        }
+
+        [Test]
         public void TheLayoutPlacesEveryStoredParameterAndOtherIsEmpty()
         {
             ParamPanel panel = L.Populate(_root);
@@ -142,7 +191,10 @@ namespace Sonosthesia.Sound.UI.Tests
             Assert.That(_synth.GetParameterTarget(Id("A1.On")), Is.Zero);
             Assert.That(Diagram.Q(SemiModularDiagram.BoxName(Slot("A1"))).ClassListContains(SemiModularDiagram.OffUssClassName), Is.True);
 
-            _root.Q<Knob>("Macro3").value = 0.4f;
+            // A macro is signed, and rests in the middle of its knob.
+            Assert.That(_root.Q<Knob>("Macro3").value, Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(_root.Q<Knob>("Macro3").bipolar, Is.True);
+            _root.Q<Knob>("Macro3").value = 0.7f;
             Assert.That(_synth.GetParameterTarget(P.Macro1 + 2), Is.EqualTo(0.4f).Within(1e-5f));
             _synth.SetMacroName(2, "Breath");
             Assert.That(_root.Q<Knob>("Macro3").label, Is.EqualTo("Breath"));

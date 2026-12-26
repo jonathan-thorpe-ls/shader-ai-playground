@@ -475,13 +475,13 @@ MonoBehaviour:
   inputPath: 1
   directLatencyFrames: 384
   directMarginFrames: 384
-  playOnEnable: 1
-  seed: 1
   captureFrames: 0
   captureBlocks: 0
   captureDelays: 0
   captureMargins: 0
   recordEvents: 0
+  playOnEnable: 1
+  seed: 1
   tables: {fileID: 11400000, guid: 2e93373d53ac83d4ca388d7cd2919414, type: 2}
   initialPatch:
     name: Bowed Glass
@@ -552,7 +552,7 @@ MonoBehaviour:
     - id: Route6Destination
       value: 22
     - id: Route6Amount
-      value: -0.4
+      value: 0.3
     - id: Macro3
       value: 0.3
     - id: ChorusOn
@@ -575,6 +575,26 @@ MonoBehaviour:
       value: 0.4
     - id: AmpLevel
       value: 0.34
+    - id: Route8Source
+      value: 19
+    - id: Route8Destination
+      value: 59
+    - id: Route8Amount
+      value: 0.3
+    - id: Route9Source
+      value: 20
+    - id: Route9Destination
+      value: 16
+    - id: Route9Amount
+      value: 0.15
+    - id: Route10Source
+      value: 21
+    - id: Route10Destination
+      value: 15
+    - id: Route10Amount
+      value: 0.5
+    - id: Osc3Pitch
+      value: -12
     instrument: Wavetable
     texts:
     - id: Osc1Table
@@ -586,12 +606,19 @@ MonoBehaviour:
     - id: Macro2Name
       text: Vowel
     - id: Macro3Name
-      text: Shimmer
+      text: Motion
     - id: Macro4Name
-      text: Warmth
+      text: Brightness
+    - id: Macro5Name
+      text: Ring
+    - id: Macro6Name
+      text: Air
+    - id: Macro7Name
+      text: Body
     tags:
     - Pad
     - Calm
+    envelopes: []
 --- !u!82 &889067104
 AudioSource:
   m_ObjectHideFlags: 0
@@ -701,8 +728,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c1e5d1fefcaf9e54f987072baea9fa3c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.SynthState
-  generator: {fileID: 889067103}
   bands: 0
+  generator: {fileID: 889067103}
 --- !u!4 &889067106
 Transform:
   m_ObjectHideFlags: 0

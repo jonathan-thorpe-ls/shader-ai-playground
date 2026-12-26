@@ -423,6 +423,18 @@
    "value": 0.12
   },
   {
+   "id": "Route19Source",
+   "value": 23.0
+  },
+  {
+   "id": "Route19Destination",
+   "value": 56.0
+  },
+  {
+   "id": "Route19Amount",
+   "value": 0.3
+  },
+  {
    "id": "MasterGainDb",
    "value": -15.0
   }
@@ -479,7 +491,7 @@
   },
   {
    "id": "Macro1Name",
-   "text": "Dawn"
+   "text": "Brightness"
   },
   {
    "id": "Macro2Name",
@@ -491,7 +503,11 @@
   },
   {
    "id": "Macro4Name",
-   "text": "Water"
+   "text": "Space"
+  },
+  {
+   "id": "Macro5Name",
+   "text": "Ring"
   }
  ],
  "tags": [

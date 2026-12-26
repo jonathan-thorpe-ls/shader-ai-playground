@@ -303,6 +303,26 @@ namespace Sonosthesia.Sound.Unity
 
         // ------------------------------------------------------------------ what the note base needs
 
+        public override int SharedParameterCount => SemiModularParameters.Count;
+        /// <summary>A cell is what the module in its slot says it is; none has a name in an empty slot.</summary>
+        public override bool TryGetSharedParameter(int parameter, out ParamInfo info)
+        {
+            bool known = (uint)parameter < SemiModularParameters.Count;
+            info = known ? ParameterTable[parameter] : default;
+            return known;
+        }
+        public override float GetRest(int parameter) => GetParameterTarget(parameter);
+        /// <summary>The bend's amount is a part of the patch's range, which is also as far as it goes.</summary>
+        public override bool TryGetSharedBend(out int parameter, out float perSemitone)
+        {
+            parameter = SemiModularParameters.PitchBend;
+            float range = GetParameterTarget(SemiModularParameters.BendRange);
+            perSemitone = range > 0f ? 1f / range : 0f;
+            return range > 0f;
+        }
+        public override int MacroCount => SemiModularParameters.Macros;
+        public override int MacroParameter(int macro) => (uint)macro < SemiModularParameters.Macros ? SemiModularParameters.Macro1 + macro : -1;
+
         public override int VoiceDestinationCount => SemiModularParameters.VoiceDestinations - 1;
         public override int SlotCount => EngineLimits.SlotCount;
 
@@ -407,7 +427,9 @@ namespace Sonosthesia.Sound.Unity
         public override void NotifyParameterIndexSet(int parameter, float value)
         {
             if ((uint)parameter >= SemiModularParameters.Count || IsModule(parameter)) return;
-            Changed(parameter, Store(parameter, value));
+            float v = Store(parameter, value);
+            ContributeAgain(parameter);
+            Changed(parameter, v);
         }
 
         // ------------------------------------------------------------------ an instance
@@ -415,7 +437,10 @@ namespace Sonosthesia.Sound.Unity
         protected override unsafe GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
             GeneratorInstance.CreationParameters creationParameters, SynthControlCore core)
         {
+            ModuleType[] modulesBefore = _modules;
             KeepPerformance(() => Load(initialPatch));
+            for (int s = 0; s < Slots && modulesBefore != null; s++)
+                if (_modules[s] != modulesBefore[s]) DropCells(s);
             _current?.Retire();
             _current = new SemiModularBankHold();
             _waiting = _waited = 0;
@@ -424,6 +449,7 @@ namespace Sonosthesia.Sound.Unity
             PoisonNextInstance = false;
             SemiModularBank.AddRef(_current.bank);
             for (int p = 0; p < SemiModularParameters.Count; p++) control.initial[p] = _targets[p];
+            ContributeTo(control.initial);
             for (int k = 0; k < SemiModularParameters.Envelopes; k++) _current.bank->shapes[SemiModularBank.ShapeCells + k] = _envelopes[k];
             BeginNoteInstance();
             return context.AllocateGenerator(new SemiModularRealtime(), control, nestedFormat, creationParameters);
@@ -484,6 +510,8 @@ namespace Sonosthesia.Sound.Unity
             _table = SemiModularPatches.Table(_modules);
             SemiModularPatches.CaptureSlot(_targets, _table, slot, tables, samples, initialPatch);
             ForgetCells(slot);
+            DropCells(slot);
+            RaiseNamesChanged();
             for (int k = SemiModularParameters.Cell1; k < PerSlot; k++) EnsureContent(SemiModularParameters.Of(slot, k));
             // The engine gives the slot the same defaults.
             if (HasInstance) SendValue(SemiModularParameters.Of(slot, SemiModularParameters.Type), engineFrame < 0 ? ScheduleFrame() : engineFrame);
@@ -498,9 +526,12 @@ namespace Sonosthesia.Sound.Unity
             Streams.ForgetDestinations(SemiModularParameters.DestinationOf(slot, 0), SemiModularParameters.MovableCells(SemiModularParameters.KindOf(slot)));
         }
 
+        /// <summary>What pulled on the cells of a slot was meant for the module that is gone.</summary>
+        void DropCells(int slot) => DropContributions(SemiModularParameters.Of(slot, SemiModularParameters.Cell1), PerSlot - SemiModularParameters.Cell1);
+
         // ------------------------------------------------------------------ parameters
 
-        void SendValue(int parameter, long frame) => Send(SemiModularEvents.Set(frame, parameter, _targets[parameter]));
+        void SendValue(int parameter, long frame) => Send(SemiModularEvents.Set(frame, parameter, WithContribution(parameter, _targets[parameter])));
 
         float Store(int parameter, float value)
         {
@@ -558,7 +589,7 @@ namespace Sonosthesia.Sound.Unity
                 return;
             }
             float v = Store(parameter, value);
-            Send(SemiModularEvents.Ramp(frame, parameter, v, Streams.GlobalStream(parameter, frame, StreamSampleRate)));
+            Send(SemiModularEvents.Ramp(frame, parameter, WithContribution(parameter, v), Streams.GlobalStream(parameter, frame, StreamSampleRate)));
             Changed(parameter, v);
         }
 
@@ -638,7 +669,12 @@ namespace Sonosthesia.Sound.Unity
             KeepPerformance(() => Load(taken));
             initialPatch = Captured(taken.name, taken);
             for (int s = 0; s < Slots; s++)
-                if (_modules[s] != modulesBefore[s]) ForgetCells(s);
+                if (_modules[s] != modulesBefore[s])
+                {
+                    ForgetCells(s);
+                    DropCells(s);
+                }
+            RaiseNamesChanged();
             for (int p = 0; p < SemiModularParameters.LevelA; p++) EnsureContent(p);
             if (HasInstance)
             {
@@ -684,6 +720,7 @@ namespace Sonosthesia.Sound.Unity
         void OnValidate()
         {
             if (_targets == null || initialPatch == null || !initialPatch.IsSemiModular) return;
+            RaiseNamesChanged();
             float[] values = SemiModularPatches.Resolve(initialPatch, tables, samples, out ParamTable table, out _, out _);
             bool same = true;
             for (int p = 0; p < values.Length && same; p++) same = values[p] == _targets[p] || !table[p].persist && !IsModule(p);
@@ -693,7 +730,7 @@ namespace Sonosthesia.Sound.Unity
         }
 
         /// <summary>Macro <paramref name="macro"/>'s (0-based) name in the current patch, or null.</summary>
-        public string GetMacroName(int macro) => initialPatch != null ? initialPatch.MacroName(macro) : null;
+        public override string GetMacroName(int macro) => initialPatch != null ? initialPatch.MacroName(macro) : null;
 
         /// <summary>Names macro <paramref name="macro"/> (0-based) in the current patch; null or empty removes the name.</summary>
         public void SetMacroName(int macro, string macroName)
@@ -702,6 +739,7 @@ namespace Sonosthesia.Sound.Unity
             Ensure();
             if (initialPatch.MacroName(macro) == (string.IsNullOrEmpty(macroName) ? null : macroName)) return;
             initialPatch.SetText(SynthPatch.MacroNameId(macro), macroName);
+            RaiseNamesChanged();
             RaiseStoredParameterChanged();
         }
 

@@ -1295,7 +1295,8 @@ classDiagram
   notifying; a `StepEditor` to its sixteen steps and its step count;
   the modulator's kind shows its LFO or sequence group, also when the
   change is its own echo; a macro knob's label is the patch's macro
-  name or "Macro N", refreshed when the patch changes; the envelope
+  name or "Macro N", refreshed when the patch changes, and so is the
+  macro in every route's source and scale list; the envelope
   readout follows the selector. `Poll` feeds the scope, the meter and
   the nine voice lamps.
 - **Three contexts, as the synth's panel.** `WavetableSynthPanel`
@@ -1759,6 +1760,7 @@ patches ([§10.22](#1022-the-first-eight-wavetable-patches-phase-5-m11)):
 | Check | Fixed at M11 |
 | --- | --- |
 | Tags | One category and one energy; every table name known |
+| Words | Since 2026-12-26: no name twice; `brightness` and at least two more of the seven common words; each word at 1 gives more of what it names and at −1 the opposite or nothing; with any macro at −1 the patch is healthy, at most 12 dB under the level window and at most −3 dBFS at its peak ([§2.22](#222-rest-contributions-and-words-virtual-instrument-phase-4)) |
 | Playable | Note X and note Y routed; at least four macros named, each routed, each moving at least one descriptor of the category's phrase, at 1 against 0, by at least 0.1 octave of centroid, 0.05 octave of motion, 1 dB of RMS, 2 dB of width, 0.01 of roughness or 0.05 of low share |
 | Level | On the category's phrase RMS -30 to -20 dBFS and peak at most -6 dBFS; on P5 (each macro swept) peak at most -3 dBFS with the limiter never engaged; DC under 0.01; no non-finite sample |
 | Energy | **Calm**: roughness under 0.01 and centroid at most 1500 Hz; **Charged**: roughness over 0.04 or centroid at least 3000 Hz; **Flowing** between. Measured on P1, except for Percussion, measured on its own phrase |
@@ -1783,42 +1785,43 @@ order in the preset bar (the eight of M11, then the 24 of M14 by
 category). Each was written from values and descriptors, never by ear,
 and tuned until the harness passed ([§10.23](#1023-the-factory-sets-phase-5-m14)
 has the figures and what the tuning showed). Energy: 10 Calm, 12
-Flowing, 10 Charged. Macros are listed 1 to 4.
+Flowing, 10 Charged. Macros are listed in their slots; the common words
+([§2.22](#222-rest-contributions-and-words-virtual-instrument-phase-4)) are bold.
 
 | Category | Patch | Energy | Macros |
 | --- | --- | --- | --- |
-| Bass | Deep Growl | Calm | Cutoff, Growl, Drive, Resonance |
-| Bass | Sub Pulse | Calm | Tone, Resonance, Sub, Drive |
-| Bass | Fold Bass | Flowing | Fold, Bite, Resonance, Sub |
-| Bass | Ring Bass | Charged | Ring, Growl, Cutoff, Crush |
-| Lead | Glass Lead | Flowing | Brightness, Sync, Detune, Partials |
-| Lead | Reed Lead | Flowing | Reed, Breath, Vibrato, Hollow |
-| Lead | Sync Lead | Flowing | Sync, Pulse, Detune, Delay |
-| Lead | Hollow Lead | Calm | Hollow, Drawbars, Bend, Space |
-| Pad | Vowel Pad | Calm | Vowel, Air, Brightness, Sweep |
-| Pad | Glass Choir | Calm | Glass, Vowel, Shimmer, Warmth |
-| Pad | Drift Strings | Flowing | Brightness, Ensemble, Swell, Motion |
-| Pad | Noise Pad | Charged | Air, Comb, Highs, Flutter |
-| Pluck | Bell Pluck | Calm | Hardness, Index, Body, Ring |
-| Pluck | Soft Pluck | Calm | Tone, Body, Decay, Echo |
-| Pluck | Drawbar Pluck | Calm | Drawbars, Snap, Odd, Width |
-| Pluck | Bit Pluck | Charged | Bits, Crush, Ring, Cutoff |
-| Motion | Step Sweep | Flowing | Depth, Rate, Resonance, Width |
-| Motion | Vowel Steps | Calm | Depth, Vowel, Glide, Sub |
-| Motion | Loop Bells | Calm | Loop, Strike, Shine, Space |
-| Motion | Gate Storm | Charged | Gate, Rate, Grit, Noise |
-| Drone | Slow Drift | Flowing | Drift, Depth, Colour, Air |
-| Drone | Deep Hum | Flowing | Drift, Warmth, Octave, Space |
-| Drone | Hollow Wind | Flowing | Wind, Howl, Hollow, Depth |
-| Drone | Ring Drone | Charged | Ring, Body, Comb, Drift |
-| Percussion | Metal Hit | Charged | Ring, Tone, Noise, Metal |
-| Percussion | Wood Knock | Flowing | Pitch Drop, Hollow, Tone, Click |
-| Percussion | Deep Tom | Flowing | Tune, Skin, Drop, Snare |
-| Percussion | Noise Snap | Charged | Snap, Body, Tone, Crush |
-| Effect | Comb Wash | Charged | Tune, Feedback, Colour, Echo |
-| Effect | Crush Rain | Charged | Rain, Crush, Echo, Pitch |
-| Effect | Feedback Choir | Flowing | Feedback, Vowel, Comb, Space |
-| Effect | Metal Swarm | Charged | Swarm, Metal, Spread, Chaos |
+| Bass | Deep Growl | Calm | **Brightness**, Growl, **Grit**, Resonance, **Ring** |
+| Bass | Sub Pulse | Calm | **Brightness**, **Ring**, Thin, **Grit** |
+| Bass | Fold Bass | Flowing | Fold, Bite, **Ring**, **Body**, **Brightness** |
+| Bass | Ring Bass | Charged | Clang, Growl, **Brightness**, **Grit**, **Body** |
+| Lead | Glass Lead | Flowing | Dark, Sync, Detune, Partials, **Brightness**, **Air**, **Ring** |
+| Lead | Reed Lead | Flowing | Reed, **Air**, **Motion**, Hollow, **Brightness** |
+| Lead | Sync Lead | Flowing | Sync, Pulse, Detune, **Brightness**, **Air**, **Body** |
+| Lead | Hollow Lead | Calm | Hollow, Drawbars, Bend, **Brightness**, **Air**, **Ring** |
+| Pad | Vowel Pad | Calm | Vowel, **Air**, **Brightness**, Sweep, **Ring** |
+| Pad | Glass Choir | Calm | Glass, Vowel, Shimmer, **Brightness**, **Motion**, **Ring** |
+| Pad | Drift Strings | Flowing | **Brightness**, Ensemble, Far, **Motion**, **Ring** |
+| Pad | Noise Pad | Charged | **Air**, Comb, **Brightness**, **Grit** |
+| Pluck | Bell Pluck | Calm | **Brightness**, Index, **Body**, Clang, **Ring** |
+| Pluck | Soft Pluck | Calm | **Brightness**, Layer, Shade, Muffle, **Grit**, **Ring** |
+| Pluck | Drawbar Pluck | Calm | Drawbars, Snap, Odd, Detune, **Brightness**, **Air**, **Ring** |
+| Pluck | Bit Pluck | Charged | Bits, Crush, Clang, **Brightness**, **Air**, **Ring** |
+| Motion | Step Sweep | Flowing | **Motion**, Rate, **Ring**, Width, **Brightness** |
+| Motion | Vowel Steps | Calm | **Motion**, Vowel, **Brightness**, **Body** |
+| Motion | Loop Bells | Calm | **Motion**, Strike, **Brightness**, Side, **Air** |
+| Motion | Gate Storm | Charged | **Motion**, Rate, **Grit**, **Brightness** |
+| Drone | Slow Drift | Flowing | **Motion**, Depth, **Brightness**, **Air** |
+| Drone | Deep Hum | Flowing | **Motion**, **Brightness**, Octave, Far, **Air** |
+| Drone | Hollow Wind | Flowing | **Air**, Howl, Hollow, Depth, **Brightness**, **Motion**, **Ring** |
+| Drone | Ring Drone | Charged | Clang, Layer, Comb, **Motion**, **Brightness**, **Body** |
+| Percussion | Metal Hit | Charged | Clang, **Brightness**, **Air**, Metal, **Ring** |
+| Percussion | Wood Knock | Flowing | Pitch Drop, Hollow, **Brightness**, Click, **Grit**, **Ring** |
+| Percussion | Deep Tom | Flowing | Tune, Skin, Drop, Snare, **Brightness**, **Body**, **Ring** |
+| Percussion | Noise Snap | Charged | **Air**, **Body**, **Brightness**, Crush, **Ring** |
+| Effect | Comb Wash | Charged | Tune, **Ring**, **Brightness**, Echo, **Body** |
+| Effect | Crush Rain | Charged | **Motion**, Crush, Far, Pitch, **Brightness**, **Ring** |
+| Effect | Feedback Choir | Flowing | Feedback, Vowel, Comb, Far, **Brightness**, **Motion**, **Air** |
+| Effect | Metal Swarm | Charged | Swarm, Metal, Spread, Chaos, **Brightness**, **Motion**, **Ring** |
 
 The subtractive synth gained six patches and the resonator six (both in
 `Packages/com.sonosthesia.sound/Factory/Patches`, listed by the scene builders after the earlier ones):
@@ -1977,7 +1980,7 @@ vibrato:
 | `Lfo2` | A sine per note at `Lfo2RateHz` (0.01-50 Hz, 2), restarted when the note starts |
 | `NoteX`, `NoteY` | The note's expressions, −1..1 |
 | `ModWheel` | The global parameter (0..1, not stored in patches); CC 1 and the on-screen wheel set it |
-| `Macro1` to `Macro4` | Global parameters, 0..1 |
+| `Macro1` to `Macro4` | Global parameters, −1..1 since 2026-12-26 (0..1 before), and an amount of each note's own ([§2.22](#222-rest-contributions-and-words-virtual-instrument-phase-4)). As a slot's scale a macro below 0 counts as 0 |
 
 | Destination | One unit of amount | Applied |
 | --- | --- | --- |
@@ -3534,6 +3537,142 @@ and a test can hold each file to it. To change one by hand, copy it.
   about which program a value was meant for.
 - *Levels are measured only while a window shows them*, by one test of a pointer
   for each operation, and change no sample.
+
+### 2.22 Rest, contributions and words (Virtual Instrument phase 4)
+
+Built on 2026-12-26 as stages B and C of
+[Virtual Instrument Phase 4](../VirtualInstrument/Done/Phase4-SoundAsChannels.md),
+for the channels that play every synth
+([Virtual Instrument, Design §15](../VirtualInstrument/Design.md#15-sound-channels)),
+which this section does not know of. What is here can be used by any script. The rules it follows are the
+owner's ([§13.13](#1313-taken-by-the-owner-on-2026-12-25-for-every-synth-control-by-channels)).
+
+**A rest and a contribution.** Every parameter that all voices share rests
+at the value of the loaded patch. Something that pulls on it for a while
+does not set it: it holds a *contribution*, and the engine is sent
+`clamp(rest + contribution)`. When the contribution is 0 again the
+parameter is at its rest, to the bit.
+
+```mermaid
+flowchart LR
+    PA[Patch, panel, setters] --> R[Rest]
+    X[A script, later a channel] --> C[Contribution, 0 with nobody there]
+    R --> S((sum, clamped))
+    C --> S
+    S -- ramp event --> E[Engine]
+    PA -. never sees .- C
+```
+
+- It is on `SynthHostBase`, so the four instruments, `SoundEffects` and
+  `SoundBus` have it alike: `StreamContribution(parameter, amount)` once a
+  frame, `ClearContributions`, `GetRest`, `GetContribution`,
+  `GetSoundingValue`. A contribution is never stored in a patch, never
+  shown as the patch's value and raises no event.
+- **Units.** A macro, a gain in decibels and what no patch stores (the bend,
+  the wheel, the tempo) take a contribution in their own unit. Everything
+  else moves by fractions of its control's travel, so a cutoff moves by
+  octaves (`ContributesInOwnUnit`). A switch, a choice, a table and a count
+  take none (`CanContribute`).
+- **What changes the rest under it.** A knob, a patch or a setter on another
+  thread changes the rest, and the contribution stays on top. A new instance
+  starts with the sum. Another module in a slot forgets the contributions to
+  that slot's cells, which mean something else from then on.
+- **Names.** `FindSharedParameter(id)` compares strings: once, at setup.
+  `NamesVersion` goes up when a name may mean something else.
+
+**Signed macros.** A macro runs from −1 to 1 and rests at 0, the patch as it
+was made. As the source of a route it turns the route over below 0. As the
+*scale* of a route it closes it and goes no further, since a vibrato turned
+over is a vibrato (`VoiceMacros.AsScale`). A patch saved before is the same
+at rest and from 0 to 1.
+
+**A note's own macros.** Each note can have an amount of each macro, −2 to
+2, added to the shared one; the note's routes read the sum, held within −1
+to 1 (`SetVoiceMacro`, `StreamVoiceMacro`, or `VoiceMacroDestination(m)`
+wherever a destination is taken, so also with the note-on). It follows the
+rules of an offset ([§2.11](#211-modulation-and-note-expressions)) and lasts
+through the release. It does not reach what is worked out once for all
+notes: the rate of a free modulator, an output slot of the semi-modular
+instrument, a point of an envelope that follows a macro. The amounts have
+numbers of their own from 128, since a note marks its destinations in the 64
+bits of one number and the wavetable instrument's 62 leave no room for eight.
+
+**The seven words.** `SoundWords` holds them in their order. A patch has a
+word when one of its macros has that name, in any slot. What a word means is
+what is measured of it (`PatchWords.More`), each at the smallest change that
+counts:
+
+| Word | Measured as |
+| --- | --- |
+| `brightness` | the centroid, a tenth of an octave |
+| `grit` | roughness, 0.01; or the centroid, by the harmonics it adds |
+| `motion` | how much the centroid moves, 0.05 octave; or how much the level sways, 0.5 dB |
+| `air` | the level of the noise, 1.5 dB |
+| `body` | the level of the low end, 1 dB |
+| `ring` | the decay, a fifth of an octave; else how far a resonance stands out, 1 dB; else the level of the tail, 2 dB |
+| `space` | the level of the tail, 2 dB; or the width, 2 dB |
+
+What the measures get wrong: vibrato reads as `air`, a bit crusher is not
+heard as `grit`, a resonance under 600 Hz is not seen, and `ring` is unsure
+on a patch that moves by itself. The windows that every factory patch must
+pass are in [§2.9](#29-parameters-and-patches).
+
+- **The 64 patches.** All of them have `brightness` and at least two more
+  words, 77 of their macros being new. At rest they render as they did, to
+  the bit. No wavetable patch has `space`, as that instrument's routes do not
+  reach its effects. 72 of the words do nothing that counts below 0, most of
+  them where the patch has none of it at rest. The names before and after are
+  in the phase's plan, §10.
+- **On the panels** of the wavetable and the semi-modular instrument, since
+  2026-12-26:
+  - The macros have the patch's names on their knobs and wherever they are
+    chosen (`MacroNames`): a route's source and scale, the points of an envelope.
+  - A macro that moves nothing is dimmed, whether it has a name or not. It moves
+    something as the source or the scale of a route that has an amount and
+    reaches something, or through a point of an envelope. It still turns.
+  - A knob that a macro or the mod wheel moves has a ring (`SharedReach`,
+    `Knob.SetReach`): faint over all that they can do together, strong from the
+    knob's value to where they take it now, with a dot. The knob itself stays at
+    the patch's value. The view of a wavetable shows the same along its line.
+    What a channel pulls on a macro is in it, as it is what the macro is worth
+    then.
+  - 424 of the 480 routes of the 64 factory patches that have a macro are drawn
+    this way. The other 56 are left out: there a macro is the depth of an envelope,
+    an LFO or something of the note, so the value is another for each note
+    ([Backlog §5](Backlog.md#the-depth-of-a-moving-source-on-a-knob)).
+- **The simple synths** have no named macros. Which parameter stands for
+  which word on them, and which words were tried and left out, is in the
+  plan's §5.4 until the package that uses it is built.
+- `Temp/SoundPatches/<instrument>-words.txt`, written by
+  `FactoryPatchTests`, has every reading.
+
+**What it costs** (2026-12-26, on the Mac, in the Editor with Burst;
+`NoteCostTests` and `VoiceMacroSpikes`, explicit, category
+`SoundPerformance`). A note with no amount of its own costs what it did:
+66.3 ns per note-sample on the wavetable instrument and 54.3 on the
+subtractive synth, against 65.3 to 66.0 and 54.4 to 54.7 at phase 6
+([§10.25](#1025-stage-factors-absolute-values-and-predicted-streams-phase-6-m1)). With all
+eight macros of every note held at 0.2, or ramping without a pause:
+
+| Eight held notes | None, ns | Held | Moving |
+| --- | --- | --- | --- |
+| Wavetable, Drift Strings | 186.6 | +1.7 % | +2.5 % |
+| Wavetable, Glass Lead (one voice) | 11.7 | +23 % | +27 % |
+| Wavetable, Fold Bass (one voice) | 7.7 | +1.3 % | +26 % |
+| Semi-modular, Bell Jar | 21.9 | +6.5 % | +10.5 % |
+| Semi-modular, Broken Radio | 149.2 | +2.0 % | +2.1 % |
+| Semi-modular, Machine Song | 81.3 | +2.2 % | +5.1 % |
+| Subtractive ladder, four slots | 55.9 | none | +1.7 % |
+
+The change includes what the macros open (noise that was silent, a sync that
+was off), so the two large percentages, which are 2 to 3 ns of patches that sound one
+voice, are not the price of the amounts alone. That was not measured apart.
+
+**How much fits in a frame.** Eight notes that each stream all their macros
+and offsets are 176 events a frame; with forty contributions beside them,
+216. Over eight seconds at 60 frames a second nothing was refused, dropped
+or late, and the audio block's 99th percentile went from 147 to 157 µs. The
+forty contributions take about 90 µs of the main thread in the Editor.
 
 ## 3. Findings
 
@@ -7074,6 +7213,25 @@ nice and behaves as expected"), and allowed public APIs in `com.sonosthesia.soun
 it as long as they say nothing of graphs. At the second checkpoint the owner listened to
 the graphs and asked for the phase to be closed. Whether graphs are now the way to make
 new instruments was asked and is not answered ([Backlog](Backlog.md#2-decisions-to-take)).
+
+### 13.13 Taken by the owner on 2026-12-25, for every synth: control by channels
+
+Taken with the plan of
+[Virtual Instrument Phase 4](../VirtualInstrument/Done/Phase4-SoundAsChannels.md)
+(its §2.1), and made rules for all later synth work on 2026-12-26. The
+rules as an instruction are in
+[Unity/AGENTS.md](../../Unity/AGENTS.md#synth-control-rules).
+
+| Question | Decision | Why |
+| --- | --- | --- |
+| How a scene plays a synth | Two channels: one that creates, controls and ends voices, one whose streams act together on what all voices share | A touch, a MIDI note and a sequencer then play every synth alike |
+| Common ground | Fields that apply to every synth wherever possible; a synth's own names where they really make sense | One mapping can play every instrument |
+| A simple synth (added on 2026-12-26) | It may offer only some of the common fields, where the others make no sense, but should at least try each | A field left out costs a scene one more special case, and a field forced onto something else costs it its meaning |
+| Names of macros | Seven common words: `brightness`, `grit`, `motion`, `air`, `body`, `space`, `ring`. Evocative names give way wherever one fits | The 64 factory patches named 256 macros with 151 different names, so nothing outside a patch could count on any of them |
+| Range of a macro | −1 to 1, the patch's own sound at 0 | 244 of those 256 rested at 0, the bottom of their range, so there was no room to pull one down |
+| Several streams on one parameter | They add up, and cancel when they pull in opposite directions | The owner's description of how shared control should feel |
+| With no stream | The parameter returns to its rest value, which is the patch's and not the synth's | Two patches of one synth rest at different values |
+| Easier and more advanced control | Higher-level channels are mapped onto the detailed ones | The levels stay apart, and each can be used alone |
 
 ## 14. Sources
 

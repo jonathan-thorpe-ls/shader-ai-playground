@@ -159,6 +159,46 @@
             "value": 0.5
         },
         {
+            "id": "Route7Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route7Destination",
+            "value": 22.0
+        },
+        {
+            "id": "Route7Amount",
+            "value": 0.2
+        },
+        {
+            "id": "Route8Source",
+            "value": 8.0
+        },
+        {
+            "id": "Route8Scale",
+            "value": 20.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 22.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.25
+        },
+        {
+            "id": "Route9Source",
+            "value": 21.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 59.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.3
+        },
+        {
             "id": "ReverbOn",
             "value": 1
         },
@@ -196,6 +236,18 @@
         {
             "id": "Macro4Name",
             "text": "Chaos"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Brightness"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Motion"
+        },
+        {
+            "id": "Macro7Name",
+            "text": "Ring"
         }
     ],
     "tags": [

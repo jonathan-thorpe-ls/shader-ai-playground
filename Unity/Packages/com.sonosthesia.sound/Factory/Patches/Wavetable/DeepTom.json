@@ -151,6 +151,54 @@
             "value": 0.2
         },
         {
+            "id": "Route8Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 22.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route9Source",
+            "value": 20.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 40.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": -0.3
+        },
+        {
+            "id": "Route10Source",
+            "value": 21.0
+        },
+        {
+            "id": "Route10Destination",
+            "value": 58.0
+        },
+        {
+            "id": "Route10Amount",
+            "value": 0.15
+        },
+        {
+            "id": "Route11Source",
+            "value": 21.0
+        },
+        {
+            "id": "Route11Destination",
+            "value": 59.0
+        },
+        {
+            "id": "Route11Amount",
+            "value": 0.15
+        },
+        {
             "id": "Macro3",
             "value": 0.4
         },
@@ -184,6 +232,18 @@
         {
             "id": "Macro4Name",
             "text": "Snare"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Brightness"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Body"
+        },
+        {
+            "id": "Macro7Name",
+            "text": "Ring"
         }
     ],
     "tags": [

@@ -140,7 +140,43 @@
         },
         {
             "id": "Route6Amount",
-            "value": -0.4
+            "value": 0.4
+        },
+        {
+            "id": "Route7Source",
+            "value": 18.0
+        },
+        {
+            "id": "Route7Destination",
+            "value": 10.0
+        },
+        {
+            "id": "Route7Amount",
+            "value": 0.15
+        },
+        {
+            "id": "Route8Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 16.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.2
+        },
+        {
+            "id": "Route9Source",
+            "value": 20.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 14.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.3
         },
         {
             "id": "MasterGainDb",
@@ -171,7 +207,15 @@
         },
         {
             "id": "Macro4Name",
-            "text": "Delay"
+            "text": "Brightness"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Air"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Body"
         }
     ],
     "tags": [

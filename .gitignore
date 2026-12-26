@@ -33,3 +33,6 @@ crashlytics-build.properties
 # OS generated
 .DS_Store
 Thumbs.db
+
+# Permissions of one person on one machine (Claude Code)
+.claude/settings.local.json

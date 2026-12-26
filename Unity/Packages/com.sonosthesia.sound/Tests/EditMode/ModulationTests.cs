@@ -501,7 +501,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(SubtractiveParameters.SlotOf(P.Lfo2RateHz), Is.EqualTo(-1));
             Assert.That(ModulationText.FormatAmount(ModDestination.Pitch, 0.5f), Is.EqualTo("+12.0 st"));
             Assert.That(ModulationText.FormatAmount(ModDestination.Cutoff, -0.25f), Is.EqualTo("-2.0 oct"));
-            Assert.That(ModulationText.FormatAmount(ModDestination.Level, 0.5f), Is.EqualTo("50 %"));
+            Assert.That(ModulationText.FormatAmount(ModDestination.Level, 0.5f), Is.EqualTo("+50 %"));
             Assert.That(ModulationText.FormatAmount(ModDestination.Pan, 0.5f), Is.EqualTo("+0.50"));
             Assert.That(ModulationText.FormatAmount(ModDestination.None, -0.5f), Is.EqualTo(ModulationText.NoDestination));
         }

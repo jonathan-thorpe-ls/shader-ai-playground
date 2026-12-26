@@ -256,6 +256,25 @@ namespace Sonosthesia.Sound.Unity
 
         // What the note base needs.
 
+        public override int SharedParameterCount => WavetableParameters.Count;
+        public override bool TryGetSharedParameter(int parameter, out ParamInfo info)
+        {
+            bool known = (uint)parameter < WavetableParameters.Count;
+            info = known ? WavetableParameters.Table[parameter] : default;
+            return known;
+        }
+        public override float GetRest(int parameter) => GetParameterTarget((WavetableParam)parameter);
+        /// <summary>The bend's amount is a part of the patch's range, which is also as far as it goes.</summary>
+        public override bool TryGetSharedBend(out int parameter, out float perSemitone)
+        {
+            parameter = (int)WavetableParam.PitchBend;
+            float range = GetParameterTarget(WavetableParam.BendRange);
+            perSemitone = range > 0f ? 1f / range : 0f;
+            return range > 0f;
+        }
+        public override int MacroCount => WavetableParameters.Macros;
+        public override int MacroParameter(int macro) => (uint)macro < WavetableParameters.Macros ? (int)WavetableParam.Macro1 + macro : -1;
+
         public override int VoiceDestinationCount => WavetableParameters.DestinationCount - 1;
         public override void VoiceOffsetLimits(int destination, out float min, out float max) =>
             WavetableModulation.OffsetLimits((WavetableDestination)destination, out min, out max);
@@ -430,6 +449,8 @@ namespace Sonosthesia.Sound.Unity
             WavetableBank.AddRef(_current.bank);
             control.bank = _current.bank;
             _targets.BeginInstance(control.initial);
+            ContributeTo(control.initial);
+            _targets.RememberInitial(control.initial);
             BeginNoteInstance();
             return context.AllocateGenerator(new WavetableSynthRealtime(), control, nestedFormat, creationParameters);
         }
@@ -474,6 +495,7 @@ namespace Sonosthesia.Sound.Unity
                 return;
             }
             if (initialPatch == null || !initialPatch.IsWavetable) return;
+            RaiseNamesChanged();
             float[] values = initialPatch.ResolveWavetable(tables, out _, out _);
             for (int p = 0; p < values.Length; p++)
                 if (_targets.Differs(p, values)) SetParameter((WavetableParam)p, values[p]);
@@ -489,6 +511,7 @@ namespace Sonosthesia.Sound.Unity
             // The texts and tags first, so the table names follow the values set below.
             initialPatch.texts = patch.texts != null ? new List<PatchText>(patch.texts) : new List<PatchText>();
             initialPatch.tags = patch.tags != null ? new List<string>(patch.tags) : new List<string>();
+            RaiseNamesChanged();
             for (int p = 0; p < WavetableParameters.Count; p++)
                 if (_targets.Persists(p)) SetParameter((WavetableParam)p, values[p]);
             initialPatch.name = patchName;
@@ -520,7 +543,7 @@ namespace Sonosthesia.Sound.Unity
         }
 
         /// <summary>Macro <paramref name="macro"/>'s (0-based) name in the current patch, or null.</summary>
-        public string GetMacroName(int macro) => initialPatch != null ? initialPatch.MacroName(macro) : null;
+        public override string GetMacroName(int macro) => initialPatch != null ? initialPatch.MacroName(macro) : null;
 
         /// <summary>Names macro <paramref name="macro"/> (0-based) in the current patch; null or empty removes the name.</summary>
         public void SetMacroName(int macro, string macroName)
@@ -528,6 +551,7 @@ namespace Sonosthesia.Sound.Unity
             if (macro < 0 || macro >= WavetableParameters.Macros || initialPatch == null) return;
             if (initialPatch.MacroName(macro) == (string.IsNullOrEmpty(macroName) ? null : macroName)) return;
             initialPatch.SetText(SynthPatch.MacroNameId(macro), macroName);
+            RaiseNamesChanged();
             RaiseStoredParameterChanged();
         }
 
@@ -550,7 +574,7 @@ namespace Sonosthesia.Sound.Unity
             if (p < 0 || p >= WavetableParameters.Count) return;
             float v = Target(parameter, value);
             if (IsTableParameter(parameter)) EnsureTable((int)v);
-            if (HasInstance) Send(WavetableEvents.Set(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, v));
+            if (HasInstance) Send(WavetableEvents.Set(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, WithContribution(p, v)));
             Changed(parameter, v);
         }
 
@@ -561,7 +585,7 @@ namespace Sonosthesia.Sound.Unity
             if (p < 0 || p >= WavetableParameters.Count) return;
             float v = Target(parameter, value);
             if (IsTableParameter(parameter)) EnsureTable((int)v);
-            if (HasInstance) Send(WavetableEvents.Ramp(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, v, math.max(0, rampFrames)));
+            if (HasInstance) Send(WavetableEvents.Ramp(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, WithContribution(p, v), math.max(0, rampFrames)));
             Changed(parameter, v);
         }
 
@@ -579,7 +603,7 @@ namespace Sonosthesia.Sound.Unity
             float v = Target(parameter, value);
             if (IsTableParameter(parameter)) EnsureTable((int)v);
             int ramp = Streams.GlobalStream(p, frame, StreamSampleRate);
-            Send(WavetableEvents.Ramp(frame, parameter, v, ramp));
+            Send(WavetableEvents.Ramp(frame, parameter, WithContribution(p, v), ramp));
             Changed(parameter, v);
         }
 
@@ -608,6 +632,7 @@ namespace Sonosthesia.Sound.Unity
             int p = (int)parameter;
             if (p < 0 || p >= WavetableParameters.Count) return;
             Target(parameter, value);
+            ContributeAgain(p);
             Changed(parameter, _targets[p]);
         }
 

@@ -64,8 +64,22 @@ namespace Sonosthesia.Sound.Unity
                 control.initial[p] = targets[p];
                 _sends[p] = -1;
             }
+            ContributeTo(control.initial);
             return control;
         }
+
+        public override int SharedParameterCount => EffectChainParameters.Count;
+        /// <summary>A cell is what the module in its slot says it is; none has a name in an empty slot.</summary>
+        public override bool TryGetSharedParameter(int parameter, out ParamInfo info)
+        {
+            bool known = (uint)parameter < EffectChainParameters.Count;
+            info = known ? Info(parameter) : default;
+            return known;
+        }
+        public override float GetRest(int parameter) => GetParameterTarget(parameter);
+
+        /// <summary>What pulled on the cells of a slot was meant for the module that is gone.</summary>
+        void DropCells(int slot) => DropContributions(EffectChainParameters.Cell(slot, 0), EffectChainParameters.PerSlot - EffectChainParameters.Cell1);
 
         /// <summary>The mix a module starts with here.</summary>
         protected virtual float StartMix(ModuleType module) => ModuleCatalogue.DefaultMix(module);
@@ -86,6 +100,8 @@ namespace Sonosthesia.Sound.Unity
             EffectPatches.SetModule(targets, slot, module);
             targets[EffectChainParameters.Of(slot, EffectChainParameters.Mix)] = StartMix(module);
             EffectPatches.CaptureSlot(targets, slot, initialPatch);
+            DropCells(slot);
+            RaiseNamesChanged();
             if (HasInstance)
             {
                 long frame = ScheduleFrame();
@@ -99,7 +115,7 @@ namespace Sonosthesia.Sound.Unity
         }
 
         void SendValue(int parameter, long frame) =>
-            Send(new SynthEvent { time = frame, kind = SynthEventKind.SetParameter, parameter = (ushort)parameter, value0 = Targets[parameter] });
+            Send(new SynthEvent { time = frame, kind = SynthEventKind.SetParameter, parameter = (ushort)parameter, value0 = WithContribution(parameter, Targets[parameter]) });
 
         /// <summary>A parameter as a panel shows it, with the module its slot holds now.</summary>
         public ref readonly ParamInfo Info(int parameter) => ref EffectPatches.Info(parameter, EffectPatches.ModuleOf(Targets, parameter));
@@ -156,7 +172,7 @@ namespace Sonosthesia.Sound.Unity
             int ramp = _sends[parameter] < 0 ? (int)(FirstRampSeconds * rate)
                 : (int)math.clamp(frame - _sends[parameter], EngineLimits.ControlBlockFrames, (long)(MaxStreamRampSeconds * rate));
             _sends[parameter] = frame;
-            Send(new SynthEvent { time = frame, kind = SynthEventKind.RampParameter, parameter = (ushort)parameter, value0 = v, value1 = ramp });
+            Send(new SynthEvent { time = frame, kind = SynthEventKind.RampParameter, parameter = (ushort)parameter, value0 = WithContribution(parameter, v), value1 = ramp });
             Changed(parameter, v);
         }
 
@@ -194,6 +210,9 @@ namespace Sonosthesia.Sound.Unity
             _targets = values;
             initialPatch = EffectPatches.Capture(values, patchName);
             initialPatch.tags = tags;
+            for (int slot = 0; slot < EffectChainParameters.Slots; slot++)
+                if (EffectPatches.ModuleIn(before, slot) != EffectPatches.ModuleIn(values, slot)) DropCells(slot);
+            RaiseNamesChanged();
             if (HasInstance)
             {
                 long frame = ScheduleFrame();

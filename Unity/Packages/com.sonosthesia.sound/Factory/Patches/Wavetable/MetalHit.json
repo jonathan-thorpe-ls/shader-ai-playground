@@ -124,7 +124,7 @@
         },
         {
             "id": "Route4Amount",
-            "value": -0.4
+            "value": 0.4
         },
         {
             "id": "Route5Source",
@@ -155,6 +155,42 @@
             "value": 0.6
         },
         {
+            "id": "Route7Source",
+            "value": 16.0
+        },
+        {
+            "id": "Route7Destination",
+            "value": 7.0
+        },
+        {
+            "id": "Route7Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route8Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 58.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.15
+        },
+        {
+            "id": "Route9Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 59.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.15
+        },
+        {
             "id": "MasterGainDb",
             "value": -8
         }
@@ -171,19 +207,23 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Ring"
+            "text": "Clang"
         },
         {
             "id": "Macro2Name",
-            "text": "Tone"
+            "text": "Brightness"
         },
         {
             "id": "Macro3Name",
-            "text": "Noise"
+            "text": "Air"
         },
         {
             "id": "Macro4Name",
             "text": "Metal"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Ring"
         }
     ],
     "tags": [

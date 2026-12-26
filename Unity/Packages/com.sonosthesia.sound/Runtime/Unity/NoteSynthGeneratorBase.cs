@@ -116,7 +116,7 @@ namespace Sonosthesia.Sound.Unity
         protected void RaisePerformanceChanged(PerformanceControl control) => PerformanceChanged?.Invoke(control);
 
         /// <summary>Each note's offsets and each stream's last send (phase 4 plan §5.3, M4).</summary>
-        protected SynthStreams Streams => _streams ??= new SynthStreams(VoiceDestinationCount, ParameterCount);
+        protected SynthStreams Streams => _streams ??= new SynthStreams(VoiceDestinationCount, ParameterCount, math.min(MacroCount, VoiceMacros.Capacity));
 
         /// <summary>The instrument's <c>CreateInstance</c> calls this: the global streams start again and held notes wait to be played again.</summary>
         protected void BeginNoteInstance()
@@ -182,7 +182,7 @@ namespace Sonosthesia.Sound.Unity
             foreach (KeyValuePair<int, HeldNote> pair in _held)
                 if (pair.Value.generation != InstanceGeneration) _restartIds.Add(pair.Key);
             _restartIds.Sort();
-            int count = VoiceDestinationCount;
+            int count = VoiceDestinationCount, entries = Streams.EntryCount;
             foreach (int id in _restartIds)
             {
                 HeldNote n = _held[id];
@@ -194,11 +194,11 @@ namespace Sonosthesia.Sound.Unity
                 if (Streams.TryGet(id, out SynthStreams.Note s))
                 {
                     s.noteOnFrame = frame;
-                    for (int k = 0; k < count; k++)
+                    for (int k = 0; k < entries; k++)
                     {
-                        if (s.hasAbsolute[k]) Send(SynthEvent.VoiceValue(frame, id, k + 1, s.absolute[k], 0));
+                        if (k < count && s.hasAbsolute[k]) Send(SynthEvent.VoiceValue(frame, id, k + 1, s.absolute[k], 0));
                         if (!s.has[k]) continue;
-                        Send(VoiceEvent(frame, id, k + 1, s.targets[k], 0));
+                        Send(VoiceEvent(frame, id, Streams.DestinationAt(k), s.targets[k], 0));
                         s.lastSend[k] = frame;
                     }
                 }
@@ -398,6 +398,35 @@ namespace Sonosthesia.Sound.Unity
             Send(VoiceEvent(frame, voiceId, destination, mode == StreamMode.Predict ? ClampOffset(destination, send) : value, ramp));
         }
 
+        // Macros per voice (Virtual Instrument phase 4 plan §5.2, M4).
+
+        /// <summary>
+        /// The destination number of one note's own amount of macro <paramref name="macro"/> (0-based),
+        /// for every method here that moves an offset, and for a <see cref="VoiceOffset"/>; 0 when the
+        /// instrument has no such macro. The amount, −2..2, is added to the macro all notes share, and the
+        /// sum is held within −1..1. It does not reach what all notes share: a free modulator's rate, an
+        /// output slot, an envelope point that follows a macro.
+        /// </summary>
+        public int VoiceMacroDestination(int macro) =>
+            (uint)macro < (uint)math.min(MacroCount, VoiceMacros.Capacity) ? VoiceMacros.FirstDestination + macro : 0;
+
+        /// <summary>Moves one note's own amount of a macro over 10 ms.</summary>
+        public void SetVoiceMacro(int voiceId, int macro, float amount)
+        {
+            int d = VoiceMacroDestination(macro);
+            if (d != 0) SetVoiceParameter(voiceId, d, amount);
+        }
+
+        /// <summary>A stream of one note's own amount of a macro: call it once per frame.</summary>
+        public void StreamVoiceMacro(int voiceId, int macro, float amount)
+        {
+            int d = VoiceMacroDestination(macro);
+            if (d != 0) StreamVoiceParameter(voiceId, d, amount);
+        }
+
+        /// <summary>The amount of a macro remembered for a note; false when it has none of its own.</summary>
+        public bool TryGetVoiceMacro(int voiceId, int macro, out float amount) => TryGetVoiceOffset(voiceId, VoiceMacroDestination(macro), out amount);
+
         // Absolute values (sound phase 6, M5, D9).
 
         /// <summary>
@@ -446,6 +475,7 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>The offset clamped to the destination's limits (unchanged for an unknown destination, which the engine ignores).</summary>
         protected float ClampOffset(int destination, float value)
         {
+            if (VoiceMacros.TryMacro(destination, out _)) return math.isfinite(value) ? math.clamp(value, -VoiceMacros.Limit, VoiceMacros.Limit) : 0f;
             if (destination < 1 || destination > VoiceDestinationCount) return value;
             VoiceOffsetLimits(destination, out float min, out float max);
             return math.clamp(value, min, max);
@@ -455,8 +485,8 @@ namespace Sonosthesia.Sound.Unity
         public bool TryGetVoiceOffset(int voiceId, int destination, out float value)
         {
             value = 0f;
-            int k = destination - 1;
-            if (k < 0 || k >= VoiceDestinationCount || !Streams.TryGet(voiceId, out SynthStreams.Note n) || !n.has[k]) return false;
+            int k = Streams.EntryOf(destination);
+            if (k < 0 || !Streams.TryGet(voiceId, out SynthStreams.Note n) || !n.has[k]) return false;
             value = n.targets[k];
             return true;
         }

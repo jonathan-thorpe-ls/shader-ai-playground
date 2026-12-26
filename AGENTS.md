@@ -13,7 +13,7 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters, and since Reactive Geometry Phase 9 `com.sonosthesia.procgeo.channels`, the bridge that writes the touches of its contact surfaces to Control Channels), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`, which reads XAS version 2 only since 2026-12-23), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`; since Sound phase 9, finished on 2026-12-26, `com.sonosthesia.sound.graph`, instruments drawn as graphs, which the other three sound packages do not know of, by the owner's decision) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only, and its bridge to Control Channels `com.sonosthesia.link.channels`; Phase 1 built on 2026-12-18, phases 2 and 3 on 2026-12-19; since Link Phase 4 M7 `com.sonosthesia.link.graph`, which works mapping graphs), and two small packages with no dependency that the sections share, since 2026-12-23: `com.sonosthesia.json` (reading and writing JSON) and `com.sonosthesia.pitch` (note names, note numbers and frequencies) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters, and since Reactive Geometry Phase 9 `com.sonosthesia.procgeo.channels`, the bridge that writes the touches of its contact surfaces to Control Channels), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`, which reads XAS version 2 only since 2026-12-23), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`; since Sound phase 9, finished on 2026-12-26, `com.sonosthesia.sound.graph`, instruments drawn as graphs, which the other three sound packages do not know of, by the owner's decision; since Virtual Instrument Phase 4 `com.sonosthesia.sound.channels`, the bridge that plays every synthesizer from Control Channels, which they do not know of either) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only, and its bridge to Control Channels `com.sonosthesia.link.channels`; Phase 1 built on 2026-12-18, phases 2 and 3 on 2026-12-19; since Link Phase 4 M7 `com.sonosthesia.link.graph`, which works mapping graphs), and two small packages with no dependency that the sections share, since 2026-12-23: `com.sonosthesia.json` (reading and writing JSON) and `com.sonosthesia.pitch` (note names, note numbers and frequencies) |
 | `Blender/` | The Blender add-on and build script for imported models |
 | `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub (Rust crates of one Cargo workspace, `Link/Cargo.toml`), `Link/Live` for what runs with Live (the mock in `Mock`, the Max for Live device in `Session`, the Remote Script in `Script`, the bench in `Bench`, the spikes of Phase 2 in `Spikes`), and `Link/Specs` for the specification of its protocol, of its channels and of a Live session, with their fixtures. `Link/Sessions` holds hub sessions (one per Link Phase 3 scene, written by its builder), and `Link/hub.sh` builds what is out of date and starts the hub, its window or the mock. Phase 1 built and finished on 2026-12-18, phases 2 and 3 on 2026-12-19 |
 | `Docs/` | Documentation, one folder per section |
@@ -55,6 +55,12 @@ the sound scenes `Assets/Scenes/<name>.unity` as
   `XRInteraction`), in subfolders as the section needs (for example one
   per phase). The owner set this on 2026-12-15. Builders and tests name
   a section's folder in one constant; a new scene or builder follows the same rule.
+- **Every synth is controlled the same way.** A voice channel, a shared
+  channel, seven common words for macros, signed macros, and rest values
+  that belong to the patch: the owner's rules of 2026-12-25 for all synth
+  work, present and future. Read *Synth control rules* in
+  `Unity/AGENTS.md` before making or changing an instrument, an effect
+  host or a patch.
 - **Music for every section.** `Unity/Assets/Music` holds three tracks
   with their stems and XAS version 2 analyses, committed through Git LFS
   at the owner's decision of 2026-12-24. Its `README.md` has their
@@ -497,10 +503,22 @@ request, a layout's curves can be splines of Unity's Splines package,
 `Unity/Assets/Scenes/VirtualInstrument/Phase3`. A field added to
 `LayoutDefinition` raises `PitchedLayout.HashRule`, unless it is the
 block of a new arrangement. Its Phase 4, Sound As Channels
-(`Docs/VirtualInstrument/Phase4-SoundAsChannels.md`: a voice channel and
+(`Docs/VirtualInstrument/Done/Phase4-SoundAsChannels.md`, summary and
+hand-over at the top of its §10: a voice channel and
 a shared channel for every synthesizer, with a common vocabulary), was
-written on 2026-12-25 and is **not started**; it changes the sound
-engine and waits for the owner's word. Hands and
+written on 2026-12-25 and built and finished on 2026-12-26, at the
+owner's request. The owner passed its two checkpoints, confirmed its
+defaults and judged it a good basis for mapping touches and collisions to
+synths, to be used in VR next; instruments drawn as graphs stay out of it.
+Whether the older scenes move to it is open
+(`Docs/VirtualInstrument/Backlog.md` §1). It
+changed the sound engine. It built rest values and contributions, signed macros and macros per
+voice in the sound engine, the seven words in the factory patches, the package
+`com.sonosthesia.sound.channels`, its Inspectors, one mapping for every instrument, four
+scenes in `Unity/Assets/Scenes/VirtualInstrument/Phase4` and the section's
+first tutorial, `Docs/VirtualInstrument/Tutorials/PlayASynthFromAChannel.md`
+(`Docs/VirtualInstrument/Design.md` §14, §15). No Virtual Instrument phase is
+in progress. Hands and
 controllers on a PC VR headset run from a Windows machine, first
 chosen as Phase 2, is postponed and has no number or plan.
 

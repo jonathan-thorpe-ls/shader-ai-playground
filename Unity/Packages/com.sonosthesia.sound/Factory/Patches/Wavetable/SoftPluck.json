@@ -163,6 +163,42 @@
             "value": -0.3
         },
         {
+            "id": "Route8Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 21.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.4
+        },
+        {
+            "id": "Route9Source",
+            "value": 20.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 58.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.15
+        },
+        {
+            "id": "Route10Source",
+            "value": 20.0
+        },
+        {
+            "id": "Route10Destination",
+            "value": 59.0
+        },
+        {
+            "id": "Route10Amount",
+            "value": 0.15
+        },
+        {
             "id": "MasterGainDb",
             "value": -6
         }
@@ -179,19 +215,27 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Tone"
+            "text": "Brightness"
         },
         {
             "id": "Macro2Name",
-            "text": "Body"
+            "text": "Layer"
         },
         {
             "id": "Macro3Name",
-            "text": "Decay"
+            "text": "Shade"
         },
         {
             "id": "Macro4Name",
-            "text": "Echo"
+            "text": "Muffle"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Grit"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Ring"
         }
     ],
     "tags": [

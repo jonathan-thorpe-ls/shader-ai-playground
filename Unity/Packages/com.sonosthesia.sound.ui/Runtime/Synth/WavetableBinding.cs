@@ -23,7 +23,9 @@ namespace Sonosthesia.Sound.UI.Synth
     /// (the sustain and loop points stored 1-based, 0 for none); a <see cref="StepEditor"/> named
     /// <see cref="WavetablePanelLayout.PatternName"/> for its modulator's 16 steps, showing as
     /// many as the modulator plays. A table choice lists the names of the generator's
-    /// <see cref="WavetableSynthGenerator.tables"/>. The macro knobs show the patch's macro names.
+    /// <see cref="WavetableSynthGenerator.tables"/>. The macro knobs and the routes' lists show
+    /// the patch's macro names, and a macro that moves nothing is dimmed. A control
+    /// that the macros or the wheel move through a route shows how far (<see cref="SharedReach"/>).
     /// A modulator's kind shows its LFO's controls or its sequence's. A change from elsewhere moves
     /// the controls without an echo. <see cref="Poll"/> refreshes the monitors. Main thread only.
     /// </summary>
@@ -43,6 +45,9 @@ namespace Sonosthesia.Sound.UI.Synth
         readonly VisualElement[] _stepGroups = new VisualElement[WavetableParameters.Modulators];
         readonly Knob[] _macros = new Knob[WavetableParameters.Macros];
         readonly string[] _tableNames;
+        /// <summary>What a route's source and scale list: the macros by the patch's names.</summary>
+        string[] _sources;
+        readonly SharedReach _reach;
         readonly Dictionary<WavetableAsset, float[]> _drawn = new Dictionary<WavetableAsset, float[]>();
         readonly Label _envelopeReadout;
         readonly ToggleButtonGroup _envelopeSelector;
@@ -79,6 +84,8 @@ namespace Sonosthesia.Sound.UI.Synth
         {
             _synth = synth ?? throw new ArgumentNullException(nameof(synth));
             _tableNames = TableNamesOf(synth.tables);
+            _sources = Sources();
+            _reach = new SharedReach(WavetableParameters.Count, p => Target((WavetableParam)p), p => _binder.Info(p), ShowReach);
             _binder = new ParamControlBinder(
                 p => Info((WavetableParam)p),
                 p => _synth.GetParameterTarget((WavetableParam)p),
@@ -112,14 +119,14 @@ namespace Sonosthesia.Sound.UI.Synth
             if (_lamps != null) _lamps.count = WavetableSynth.SlotCount;
 
             _synth.ParameterChanged += OnParameterChanged;
-            _synth.StoredParameterChanged += RefreshMacroNames;
+            _synth.StoredParameterChanged += OnStoredParameterChanged;
             Refresh();
         }
 
         public void Dispose()
         {
             _synth.ParameterChanged -= OnParameterChanged;
-            _synth.StoredParameterChanged -= RefreshMacroNames;
+            _synth.StoredParameterChanged -= OnStoredParameterChanged;
             _binder.Dispose();
             foreach (Action a in _unregister) a();
             _unregister.Clear();
@@ -145,11 +152,13 @@ namespace Sonosthesia.Sound.UI.Synth
                    offset % WavetableParameters.OscillatorStride == 0;
         }
 
-        /// <summary>A parameter's description; a table choice lists the set's names.</summary>
+        /// <summary>A parameter's description; a table choice lists the set's names, a route's source the patch's macros.</summary>
         ParamInfo Info(WavetableParam p)
         {
             ParamInfo info = WavetableParameters.Info(p);
             if (_tableNames != null && IsTable(p, out _)) info.choices = _tableNames;
+            int route = p - WavetableParam.Route1Source;
+            if (route >= 0 && route < WavetableParameters.Routes * WavetableParameters.RouteStride && route % WavetableParameters.RouteStride < 2) info.choices = _sources;
             return info;
         }
 
@@ -283,7 +292,7 @@ namespace Sonosthesia.Sound.UI.Synth
         {
             for (int p = 0; p < WavetableParameters.Count; p++)
                 Show((WavetableParam)p, _synth.GetParameterTarget((WavetableParam)p));
-            RefreshMacroNames();
+            OnStoredParameterChanged();
             ShowEnvelopeText(_shownEnvelope);
         }
 
@@ -369,16 +378,74 @@ namespace Sonosthesia.Sound.UI.Synth
             _envelopeReadout.text = text;
         }
 
-        /// <summary>The macro knobs' labels: the patch's names, else "Macro N".</summary>
+        void OnStoredParameterChanged()
+        {
+            RefreshMacroNames();
+            ShowReach();
+        }
+
+        string[] Sources() => MacroNames.Listed(WavetableParameters.Info(WavetableParam.Route1Source).choices, (int)WavetableSource.Macro1, _synth);
+
+        /// <summary>The macros by the patch's names, else "Macro N", on their knobs and in the routes' lists; one that moves nothing is dimmed.</summary>
         public void RefreshMacroNames()
         {
-            for (int m = 0; m < WavetableParameters.Macros; m++)
+            MacroNames.Show(_macros, _synth, MovingMacros());
+            string[] sources = Sources();
+            if (MacroNames.Same(sources, _sources)) return;
+            _sources = sources;
+            for (int r = 0; r < WavetableParameters.Routes; r++)
             {
-                if (_macros[m] == null) continue;
-                string name = _synth.GetMacroName(m);
-                string label = string.IsNullOrEmpty(name) ? WavetableParameters.Info(WavetableParam.Macro1 + m).label : name;
-                if (_macros[m].label != label) _macros[m].label = label;
+                _binder.SetChoices((int)WavetableParameters.RouteSource(r), sources);
+                _binder.SetChoices((int)WavetableParameters.RouteScale(r), sources);
             }
+        }
+
+        /// <summary>The macros that move something, a bit each: the source or the scale of a route with an amount and somewhere to go.</summary>
+        int MovingMacros()
+        {
+            int moving = 0;
+            for (int r = 0; r < WavetableParameters.Routes; r++)
+            {
+                int source = (int)Target(WavetableParameters.RouteSource(r)), scale = (int)Target(WavetableParameters.RouteScale(r));
+                if (source == 0 || Target(WavetableParameters.RouteAmount(r)) == 0f || Target(WavetableParameters.RouteDestination(r)) == 0f) continue;
+                if (source >= (int)WavetableSource.Macro1) moving |= 1 << source - (int)WavetableSource.Macro1;
+                if (scale >= (int)WavetableSource.Macro1) moving |= 1 << scale - (int)WavetableSource.Macro1;
+            }
+            return moving;
+        }
+
+        // ------------------------------------------------------------------ what the macros and the wheel move
+
+        /// <summary>A source's value for every note, with what pulls on it now.</summary>
+        float SharedValue(int source) => _synth.GetSoundingValue(source == (int)WavetableSource.ModWheel
+            ? (int)WavetableParam.ModWheel : (int)WavetableParam.Macro1 + source - (int)WavetableSource.Macro1);
+
+        /// <summary>Shows on every control where the macros and the wheel take it. A route that a note's own source scales is left out: it is another for each note.</summary>
+        void ShowReach()
+        {
+            _reach.Begin();
+            for (int r = 0; r < WavetableParameters.Routes; r++)
+            {
+                int source = (int)Target(WavetableParameters.RouteSource(r)), scale = (int)Target(WavetableParameters.RouteScale(r));
+                float amount = Target(WavetableParameters.RouteAmount(r));
+                if (amount == 0f || !WavetableModulation.IsGlobal((WavetableSource)source) || scale != 0 && !WavetableModulation.IsGlobal((WavetableSource)scale)) continue;
+                var destination = (WavetableDestination)(int)Target(WavetableParameters.RouteDestination(r));
+                if (!WavetableModulation.BaseParameters(destination, out WavetableParam first, out int count, out int stride)) continue;
+                float value = SharedValue(source) * (scale == 0 ? 1f : WavetableModulation.AsScale(scale, SharedValue(scale)));
+                bool octaves = destination == WavetableDestination.Cutoff || destination == WavetableDestination.Filter1Cutoff || destination == WavetableDestination.Filter2Cutoff ||
+                               destination >= WavetableDestination.Modulator1Rate && destination <= WavetableDestination.Modulator4Rate;
+                for (int k = 0; k < count; k++)
+                    _reach.Add((int)first + k * stride, amount * WavetableModulation.Unit(destination), octaves, value, source == (int)WavetableSource.ModWheel ? 0f : -1f);
+            }
+            _reach.End();
+        }
+
+        void ShowReach(int p, float now, float low, float high)
+        {
+            if (_binder.TryGetKnob(p, out Knob knob)) knob.SetReach(now, low, high);
+            int osc = p - (int)WavetableParam.Osc1Position;
+            if (osc >= 0 && osc % WavetableParameters.OscillatorStride == 0 && _views.TryGetValue(osc / WavetableParameters.OscillatorStride, out WavetableView view))
+                view.SetReach(now, low, high);
         }
 
         void ShowTable(WavetableView view, int index)
@@ -414,6 +481,7 @@ namespace Sonosthesia.Sound.UI.Synth
         /// <summary>Refreshes the monitors from the generator; <paramref name="seconds"/> since the last call. Safe without an instance.</summary>
         public void Poll(float seconds)
         {
+            ShowReach();
             if (_scope != null)
             {
                 int n = _synth.ReadScope(_scopeSamples, out _);

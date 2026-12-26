@@ -12,6 +12,7 @@
         "Sonosthesia.Instrument",
         "Sonosthesia.Instrument.Pitch",
         "Sonosthesia.Instrument.Layout",
+        "Sonosthesia.Sound.Channels",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
         "UnityEngine.TestRunner",

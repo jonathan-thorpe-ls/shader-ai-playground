@@ -880,7 +880,7 @@ pad draws a different wave from one near the bottom, and the wave
 moves when the patch's modulators move the position. On the desktop
 the band shows, after the patch walker, the patch's first four
 **macros** as small knobs named by the patch (on Sync Lead: Sync,
-Pulse, Detune, Delay), then nine voice lamps and the meter. On the
+Pulse, Detune, Brightness), then nine voice lamps and the meter. On the
 phone there is no room for the macros: the band holds the switch, the
 walker, the lamps and the meter.
 
@@ -996,6 +996,10 @@ and a touch screen that reports no pressure leave note Y at 0, so the
 note Y route every factory patch has (its second) stays at rest; and a
 legato or mono patch walked to with `<` and `>` plays every touch on
 one voice.
+
+**Checked again** on 2026-12-26, when the macros became signed and the
+factory patches took the common words (Virtual Instrument phase 4): the scene
+has the new patch and its test passes.
 
 ## 10. ScrapeTable
 
@@ -1144,8 +1148,15 @@ Under the header, seven **pages**, each a row of sections:
 | Voice | Amplitude (level, pan, velocity), unison (voices, detune, spread, position spread), voicing (poly, mono or legato, glide, bend range, tempo) |
 
 Below the pages, the **macro strip**: eight knobs named by the patch
-(Glass Lead's are Brightness, Sync, Detune and Partials, then Macro 5
-to 8 unnamed), always in view; then the keyboard.
+(Glass Lead's are Dark, Sync, Detune, Partials, Brightness, Air and Ring,
+then Macro 8 unnamed), always in view; then the keyboard. A macro runs
+from −1 to 1 and rests in the middle of its knob, where the patch sounds
+as it was made. The seven common words (brightness, grit, motion, air,
+body, ring, space) mean the same on every patch that has them. A dimmed
+macro moves nothing in this patch (Macro 8 on Glass Lead). A knob with an
+orange ring is moved by a macro or the mod wheel: the ring is how far, the
+dot where they take it now. The routes' lists use the same names. Pictures
+taken before 2026-12-26 show the old names, and knobs that rest at their left end.
 
 ![The Envelopes page: envelope 1 of Glass Lead, its sustain at point 3](Images/phase5-wavetableplay-envelopes.png)
 
@@ -1192,6 +1203,10 @@ held notes because Glass Lead is legato. The captures led to fixes
 second route table misaligned and untitled, a cut insert place, a
 scroll bar, row drop-downs on the phone without their arrows, the
 category chooser over the voice lamps' label).
+
+**Checked again** on 2026-12-26, when the macros became signed and the
+factory patches took the common words (Virtual Instrument phase 4): the scene
+has the new patch, its test passes, and its panel was looked at in Play Mode.
 
 ## 12. The environments
 
@@ -1258,7 +1273,7 @@ is never one of them.
   | --- | --- | --- | --- | --- |
   | Dusk | Vowel Pad, Brightness macro 0.1 to 0.7 | Wooden Bar | D pentatonic major (root 50) | warm orange |
   | Glass | Glass Choir, Shimmer macro 0.2 to 0.75 | Bright Chime | E pentatonic major (root 52) | pale blue |
-  | Deep | Deep Growl, Cutoff macro 0.15 to 0.6 | Dull Stone | D minor pentatonic (root 38) | green |
+  | Deep | Deep Growl, Brightness macro 0.15 to 0.6 | Dull Stone | D minor pentatonic (root 38) | green |
 
   All are Calm patches. A mood change retunes the rods at once and
   replaces the lanterns' notes, one after another, over the next few
@@ -1369,9 +1384,9 @@ is satisfied with them. Since M20 it is in the scene menu and the builds.
 
   | Mood | Bodies | Impacts | Pitch | Scale | Colours |
   | --- | --- | --- | --- | --- | --- |
-  | Tidal | Feedback Choir, macro 2 from 0.2 to 0.8 | Bronze Plate | a free glissando | D dorian (root 50) | blue |
-  | Clockwork | Step Sweep, macro 1 from 0.3 to 0.8; the step modulator synced to 96 BPM in sixteenths | Bronze Plate | the scale's steps | A pentatonic major (root 57) | gold |
-  | Ember | Ring Bass, macro 2 from 0.2 to 0.7 | Low Gong | 0.4 of the way to the steps | A minor pentatonic (root 33) | red |
+  | Tidal | Feedback Choir, macro 2 (Vowel) from 0.2 to 0.8 | Bronze Plate | a free glissando | D dorian (root 50) | blue |
+  | Clockwork | Step Sweep, macro 1 (Motion) from 0.3 to 0.8; the step modulator synced to 96 BPM in sixteenths | Bronze Plate | the scale's steps | A pentatonic major (root 57) | gold |
+  | Ember | Ring Bass, macro 2 (Growl) from 0.2 to 0.7 | Low Gong | 0.4 of the way to the steps | A minor pentatonic (root 33) | red |
 
   A mood change replaces every body's note at once.
 
@@ -1483,9 +1498,9 @@ is satisfied with them. Since M20 it is in the scene menu and the builds.
 
   | Mood | Arcs | Hum | Plates | Pitch | Scale | Colours |
   | --- | --- | --- | --- | --- | --- | --- |
-  | Static | Glass Lead, macro 1 from 0.2 to 0.7 | Deep Hum | Small Glass | free | E pentatonic major (root 64) | ice blue |
-  | Coil | Gate Storm, macro 3 from 0.2 to 0.8; the step modulator synced to 120 BPM in sixteenths | Ring Drone | Bronze Plate | the scale's steps | A minor pentatonic (root 57) | violet |
-  | Overload | Metal Swarm, macro 4 from 0.2 to 0.8 | Noise Pad | Low Gong | 0.3 of the way to the steps | C phrygian (root 36) | orange |
+  | Static | Glass Lead, macro 1 (Dark) from 0.2 to 0.7 | Deep Hum | Small Glass | free | E pentatonic major (root 64) | ice blue |
+  | Coil | Gate Storm, macro 3 (Grit) from 0.2 to 0.8; the step modulator synced to 120 BPM in sixteenths | Ring Drone | Bronze Plate | the scale's steps | A minor pentatonic (root 57) | violet |
+  | Overload | Metal Swarm, macro 4 (Chaos) from 0.2 to 0.8 | Noise Pad | Low Gong | 0.3 of the way to the steps | C phrygian (root 36) | orange |
 
   A mood change replaces the hum's note; the arcs playing finish.
 
@@ -1669,10 +1684,12 @@ The fourth instrument ([Design](Design.md) §2.20). Open
   add or remove a point, and click once to choose one, then set the macro its
   time or its level follows. The wheel zooms.
 - **Modulators**, **Routes** (24) and **Voice and output** are the other pages.
-- **Macros**: the first four are named by the patch.
+- **Macros**: named by the patch, from −1 to 1, the patch as it was made in
+  the middle. Words such as Brightness and Space mean the same on every
+  patch that has them.
 
 Things to try: hold one note of Far Harbour, Long Evening or Rising Swarm for
-half a minute; on Clockwork Rain turn **Gate**; on Wire And Water change A
+half a minute; on Clockwork Rain turn **Motion**; on Wire And Water change A
 from *Sample* to *Grains*; on any patch set O1 to *Bodies*. Drag sideways or
 up on a key for the note's own X and Y, which every patch uses.
 
@@ -1684,6 +1701,10 @@ looked at in Play Mode at 1784 × 847, and played by its test
 (`SceneTests.SemiModularPlayWorks`). The patches are checked without the
 scene (`FactoryPatchTests`). The owner listened to them at phase 8's
 Checkpoint 8b: "patches sound good".
+
+**Checked again** on 2026-12-26, when the macros became signed and the
+factory patches took the common words (Virtual Instrument phase 4): the scene
+has the new patch, its test passes, and its panel was looked at in Play Mode.
 
 ### 14.2 GraphPlay
 
@@ -1970,6 +1991,8 @@ in an empty scene:
 | `ModuleTests`, `ModuleBehaviourTests` (phase 8, M2 to M4, in `Sound.Tests`) | What every effect must pass (live values against offline, any host block, no click at any change, every corner of its cells, silence, allocation), and what each of the nine new ones must do |
 | `SceneTests.SemiModularPlayWorks` (phase 8, M15) | `SemiModularPlay` played: each patch chosen and heard, every slot opened, no two controls overlap |
 | `FactoryPatchTests.SemiModularPatchesMeetTheirWindows`, `SampleGeneratorTests` (phase 8, M15 and M16, in `PlayTests`) | The 32 patches of the semi-modular instrument: level, category, energy, macros, distance, and what a note held for 24 s becomes. The eight samples: the same each time, in tune, no step at a loop. The report of the first is `Temp/SoundPatches/SemiModular.txt` |
+| `ContributionTests` (Virtual Instrument phase 4, in `PlayTests`), `VoiceMacroTests`, `SoundWordsTests` (in `Sound.Tests`) | A contribution on every shared parameter of the four instruments and the two hosts of effects: the engine is sent the sum, then the rest exactly; under a knob, a patch and a new instance. Signed macros, and a note's own amount of one, on the three note instruments. The seven words. `FactoryPatchTests` checks the words of the 64 patches |
+| `VoiceMacroSpikes` (explicit, `SoundPerformance`) | What a note's own macros cost, and forty contributions a frame beside eight streamed notes |
 | `PatchCostTests.EightNotesOfEverySemiModularPatch` (explicit, `SoundPerformance`) | What each of them costs: at least 4 times real time |
 | `CompiledEngineTests` (phase 8, M12, in `Sound.Tests`) | That Burst compiles the entry point of every engine: refused, it runs as managed code, twenty times slower and with the right sound |
 | `SourceTests`, `InsertTests`, `SampleTests` (phase 8, M8 and M9, in `Sound.Tests`) | The sources and inserts of the semi-modular instrument: aliasing, tuning, live values, every corner, silence, no click |

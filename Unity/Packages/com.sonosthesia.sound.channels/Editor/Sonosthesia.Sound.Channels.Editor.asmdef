@@ -1,0 +1,21 @@
+{
+    "name": "Sonosthesia.Sound.Channels.Editor",
+    "rootNamespace": "Sonosthesia.Sound.Channels.Editor",
+    "references": [
+        "Sonosthesia.Sound.Channels",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

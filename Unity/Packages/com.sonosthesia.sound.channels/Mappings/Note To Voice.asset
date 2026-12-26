@@ -1,0 +1,96 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 622e0d9dd8d3a42dfbeb636f62c1afc3, type: 3}
+  m_Name: Note To Voice
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.SoundMapping
+  inputSchema: note
+  outputSchema: soundVoice
+  notes: 'A played note: the velocity and the bend as they are; pressure makes it louder and brighter, slide makes it move, and a key let go faster than usual ends it sooner.'
+  rows:
+  - input: velocity
+    from: 0
+    neutral: 0.7
+    to: 1
+    output: velocity
+    atFrom: -0.7
+    atTo: 0.3
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: bend
+    from: -96
+    neutral: 0
+    to: 96
+    output: bend
+    atFrom: -96
+    atTo: 96
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: pressure
+    from: 0
+    neutral: 0
+    to: 1
+    output: level
+    atFrom: 0
+    atTo: 0.3
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: pressure
+    from: 0
+    neutral: 0
+    to: 1
+    output: brightness
+    atFrom: 0
+    atTo: 0.6
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: slide
+    from: 0
+    neutral: 0
+    to: 1
+    output: motion
+    atFrom: 0
+    atTo: 0.7
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: releaseVelocity
+    from: 0.5
+    neutral: 0.5
+    to: 1
+    output: releaseTime
+    atFrom: 0
+    atTo: -1.5
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4

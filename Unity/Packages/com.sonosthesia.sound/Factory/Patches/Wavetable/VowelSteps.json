@@ -199,7 +199,7 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Depth"
+            "text": "Motion"
         },
         {
             "id": "Macro2Name",
@@ -207,11 +207,11 @@
         },
         {
             "id": "Macro3Name",
-            "text": "Glide"
+            "text": "Brightness"
         },
         {
             "id": "Macro4Name",
-            "text": "Sub"
+            "text": "Body"
         }
     ],
     "tags": [

@@ -151,6 +151,30 @@
             "value": 0.15
         },
         {
+            "id": "Route8Source",
+            "value": 19.0
+        },
+        {
+            "id": "Route8Destination",
+            "value": 22.0
+        },
+        {
+            "id": "Route8Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route9Source",
+            "value": 20.0
+        },
+        {
+            "id": "Route9Destination",
+            "value": 15.0
+        },
+        {
+            "id": "Route9Amount",
+            "value": 0.3
+        },
+        {
             "id": "Macro4",
             "value": 0.5
         },
@@ -179,11 +203,11 @@
         },
         {
             "id": "Macro1Name",
-            "text": "Ring"
+            "text": "Clang"
         },
         {
             "id": "Macro2Name",
-            "text": "Body"
+            "text": "Layer"
         },
         {
             "id": "Macro3Name",
@@ -191,7 +215,15 @@
         },
         {
             "id": "Macro4Name",
-            "text": "Drift"
+            "text": "Motion"
+        },
+        {
+            "id": "Macro5Name",
+            "text": "Brightness"
+        },
+        {
+            "id": "Macro6Name",
+            "text": "Body"
         }
     ],
     "tags": [
